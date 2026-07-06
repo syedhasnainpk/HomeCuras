@@ -1,0 +1,73 @@
+{% extends 'hc_base.html' %}
+{% block title %}Chat — HomeCuras{% endblock %}
+{% block page_title %}Conversation{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <a href="/chat/" class="text-body-sm text-on-surface-variant hover:text-primary flex items-center gap-1 w-fit mb-3"><span class="material-symbols-outlined text-base">arrow_back</span>All messages</a>
+
+  <div class="bg-white rounded-2xl shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant overflow-hidden flex flex-col" style="height:72vh;">
+    <!-- Header -->
+    <div class="flex items-center gap-3 p-4 border-b border-outline-variant">
+      <div class="w-11 h-11 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary font-bold">{{ other_user.name|first|upper }}</div>
+      <div class="flex-1">
+        <h5 class="font-bold text-on-surface">{{ other_user.name }}</h5>
+        <p class="text-body-sm text-on-surface-variant">{{ booking.care_request.title }}</p>
+      </div>
+      <a href="{% url 'care:request_detail' booking.care_request.id %}" class="px-3 py-2 bg-surface-container-low rounded-full text-label-md font-bold text-on-surface-variant"><span class="material-symbols-outlined text-base align-middle">info</span></a>
+    </div>
+
+    <!-- Log -->
+    <div id="chat-log" class="flex-1 p-4 overflow-y-auto bg-surface-container-low space-y-2">
+      {% for m in messages_list %}
+      <div class="flex {% if m.sender_id == user.id %}justify-end{% endif %}">
+        <div style="max-width:72%;">
+          <div class="px-4 py-2 rounded-2xl text-body-sm {% if m.sender_id == user.id %}bg-primary text-white rounded-br-md{% else %}bg-white border border-outline-variant rounded-bl-md{% endif %}">{{ m.content }}</div>
+          <p class="text-[11px] text-on-surface-variant mt-1 {% if m.sender_id == user.id %}text-right{% endif %}">{{ m.created_at|date:"M d, g:i A" }}</p>
+        </div>
+      </div>
+      {% empty %}
+      <div class="text-center text-on-surface-variant py-10"><span class="material-symbols-outlined text-4xl">chat</span><p class="text-body-sm">Start the conversation</p></div>
+      {% endfor %}
+    </div>
+
+    <!-- Composer -->
+    <div class="p-3 border-t border-outline-variant">
+      <form id="chat-form" class="flex gap-2">
+        <input id="chat-input" autocomplete="off" autofocus placeholder="Type a message…" class="flex-1 rounded-full border border-outline-variant px-4 py-2.5 bg-surface-container-lowest text-body-sm focus:border-primary"/>
+        <button class="w-11 h-11 bg-primary text-white rounded-full flex items-center justify-center"><span class="material-symbols-outlined">send</span></button>
+      </form>
+      <p id="ws-status" class="text-[11px] mt-1"></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const roomId = {{ room.id }};
+  const currentUserId = {{ user.id }};
+  const log = document.getElementById('chat-log');
+  const input = document.getElementById('chat-input');
+  const statusEl = document.getElementById('ws-status');
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const socket = new WebSocket(`${scheme}://${window.location.host}/ws/chat/${roomId}/`);
+  function scrollDown(){ log.scrollTop = log.scrollHeight; }
+  scrollDown();
+  socket.onopen = () => { statusEl.textContent='● Connected'; statusEl.style.color='#10b981'; };
+  socket.onclose = () => { statusEl.textContent='○ Disconnected — refresh to reconnect'; statusEl.style.color='#ba1a1a'; };
+  socket.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const mine = d.sender_id === currentUserId;
+    const wrap = document.createElement('div');
+    wrap.className = 'flex ' + (mine ? 'justify-end' : '');
+    wrap.innerHTML = `<div style="max-width:72%;"><div class="px-4 py-2 rounded-2xl text-body-sm ${mine?'bg-primary text-white rounded-br-md':'bg-white border border-outline-variant rounded-bl-md'}">${d.message.replace(/</g,'&lt;')}</div><p class="text-[11px] text-on-surface-variant mt-1 ${mine?'text-right':''}">${d.timestamp}</p></div>`;
+    log.appendChild(wrap); scrollDown();
+  };
+  document.getElementById('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const msg = input.value.trim(); if(!msg) return;
+    socket.send(JSON.stringify({ message: msg })); input.value='';
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'hc_base.html' %}
+{% block title %}Notifications — HomeCuras{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-headline-lg text-on-surface">Notifications</h1>
+      <p class="text-body-md text-on-surface-variant">Booking, message &amp; payment updates.</p>
+    </div>
+    {% if nav_unread_count %}
+    <form method="post" action="{% url 'notifications:mark_all_read' %}">{% csrf_token %}
+      <button class="px-4 py-2 bg-surface-container-low rounded-full text-label-md font-bold text-primary hover:bg-surface-container">Mark all read</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if notifications %}
+  <div class="flex flex-col gap-3">
+    {% for n in notifications %}
+    <form method="post" action="{% if n.url %}{% url 'notifications:mark_read' n.id %}{% else %}{% url 'notifications:mark_all_read' %}{% endif %}">{% csrf_token %}
+      <button type="submit" class="w-full text-left flex gap-4 p-4 rounded-2xl border transition-shadow hover:shadow-md {% if n.is_read %}bg-white border-outline-variant/60 opacity-80{% else %}bg-white border-outline-variant{% endif %}">
+        <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0 {% if n.notification_type == 'message' or n.notification_type == 'review' %}bg-tertiary-fixed text-tertiary{% elif n.notification_type == 'system' %}bg-surface-container text-secondary{% else %}bg-primary-fixed text-primary{% endif %}">
+          <span class="material-symbols-outlined">{% if n.notification_type == 'payment' %}payments{% elif n.notification_type == 'message' %}chat{% elif n.notification_type == 'booking' %}event_available{% elif n.notification_type == 'review' %}star{% else %}update{% endif %}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex justify-between items-start gap-2">
+            <h4 class="font-bold text-on-surface">{{ n.title }}</h4>
+            <span class="text-[11px] text-on-surface-variant whitespace-nowrap">{{ n.created_at|timesince }} ago</span>
+          </div>
+          <p class="text-body-sm text-on-surface-variant">{{ n.body }}</p>
+        </div>
+        {% if not n.is_read %}<span class="w-2 h-2 rounded-full bg-primary mt-2 shrink-0"></span>{% endif %}
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+
+  {% if is_paginated %}
+  <div class="flex justify-center gap-2 mt-6">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" class="px-4 py-2 border border-outline-variant rounded-full text-label-md">Previous</a>{% endif %}
+    <span class="px-4 py-2 text-on-surface-variant text-label-md">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" class="px-4 py-2 border border-outline-variant rounded-full text-label-md">Next</a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="bg-white rounded-2xl p-12 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+    <span class="material-symbols-outlined text-[56px] text-outline-variant">notifications_off</span>
+    <p class="text-body-lg font-bold text-on-surface mt-3">You're all caught up</p>
+    <p class="text-body-sm text-on-surface-variant">New activity will show up here.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

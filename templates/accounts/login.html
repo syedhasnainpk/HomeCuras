@@ -1,0 +1,42 @@
+{% extends 'hc_base.html' %}
+{% block title %}Login — HomeCuras{% endblock %}
+{% block page_title %}Sign in{% endblock %}
+
+{% block content %}
+<div class="flex justify-center py-6">
+  <div class="w-full max-w-md">
+    <div class="text-center mb-8">
+      <div class="w-16 h-16 rounded-2xl bg-primary-fixed flex items-center justify-center mx-auto mb-4">
+        <span class="material-symbols-outlined text-primary text-4xl">clinical_notes</span>
+      </div>
+      <h1 class="text-headline-lg text-on-surface">Welcome back</h1>
+      <p class="text-body-md text-on-surface-variant mt-1">Sign in to your HomeCuras account</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <form method="post" novalidate class="space-y-5">
+        {% csrf_token %}
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Email address</label>
+          <input type="email" name="username" required autofocus placeholder="you@example.com"
+                 class="w-full rounded-lg border border-outline-variant px-4 py-3 text-body-md focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.errors %}border-error{% endif %}"/>
+        </div>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Password</label>
+          <input type="password" name="password" required placeholder="••••••••"
+                 class="w-full rounded-lg border border-outline-variant px-4 py-3 text-body-md focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.errors %}border-error{% endif %}"/>
+        </div>
+        {% if form.non_field_errors %}
+        <div class="flex items-center gap-2 text-error text-body-sm"><span class="material-symbols-outlined text-base">error</span>{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+        {% endif %}
+        <button type="submit" class="w-full py-3 bg-primary text-white rounded-full font-bold hover:brightness-110 transition-all flex items-center justify-center gap-2">
+          Sign in <span class="material-symbols-outlined text-base">arrow_forward</span>
+        </button>
+      </form>
+    </div>
+    <p class="text-center text-body-sm text-on-surface-variant mt-6">
+      New to HomeCuras? <a href="{% url 'accounts:register' %}" class="text-primary font-bold hover:underline">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends 'hc_base.html' %}
+{% block title %}Live Tracking — HomeCuras{% endblock %}
+{% block page_title %}Live Tracking{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>#map { height: 60vh; width: 100%; }</style>
+{% endblock %}
+
+{% block content %}
+<a href="{% url 'care:request_detail' booking.care_request.id %}" class="text-body-sm text-on-surface-variant hover:text-primary flex items-center gap-1 w-fit mb-4"><span class="material-symbols-outlined text-base">arrow_back</span>Back to booking</a>
+
+<div class="grid grid-cols-12 gap-gutter">
+  <div class="col-span-12 lg:col-span-8">
+    <div class="bg-white rounded-2xl overflow-hidden shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <div class="col-span-12 lg:col-span-4 flex flex-col gap-stack-md">
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-center gap-2 mb-1">
+        <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-outline"></span>
+        <h4 class="text-body-lg font-bold text-on-surface">{% if role == 'patient' %}Your carer is on the way{% else %}Heading to your patient{% endif %}</h4>
+      </div>
+      <p class="text-body-sm text-on-surface-variant mb-4">Payment confirmed — locations update live until the visit is complete.</p>
+
+      <div class="flex items-center gap-3 p-3 rounded-xl bg-surface-container-low">
+        <div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold shrink-0">{{ other_user.name|first|upper }}</div>
+        <div class="flex-1">
+          <p class="font-bold text-on-surface">{{ other_user.name }}</p>
+          <p class="text-body-sm text-on-surface-variant">{{ booking.care_request.title|truncatechars:30 }}</p>
+        </div>
+        <a href="{% url 'chat:start' booking.id %}" class="p-2 bg-primary text-white rounded-full"><span class="material-symbols-outlined text-[18px]">chat</span></a>
+      </div>
+
+      {% if role == 'patient' and booking.status == 'accepted' %}
+      <form method="post" action="{% url 'care:update_booking' booking.id %}" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="completed">
+        <button class="w-full py-3 bg-success text-white rounded-full font-bold inline-flex items-center justify-center gap-2"><span class="material-symbols-outlined">check_circle</span>Mark Care Completed</button>
+      </form>
+      <p class="text-[11px] text-on-surface-variant mt-2 text-center">This releases 85% of the paid amount to your carer.</p>
+      {% elif booking.status == 'completed' %}
+      <div class="mt-4 flex items-center gap-2 text-success text-body-sm font-bold"><span class="material-symbols-outlined">verified</span>Care completed — payment released</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  const bookingId = {{ booking.id }};
+  const myRole = "{{ role }}";
+
+  // HomeCuras is launching in Islamabad & Rawalpindi only — keep the map
+  // scoped to that twin-city area rather than the whole country/world.
+  const SERVICE_AREA_BOUNDS = L.latLngBounds([33.35, 72.75], [33.85, 73.30]);
+  const SERVICE_AREA_CENTER = [33.6255, 73.0234]; // between Islamabad & Rawalpindi
+
+  const map = L.map('map', {
+    maxBounds: SERVICE_AREA_BOUNDS.pad(0.1),
+    maxBoundsViscosity: 1.0,
+    minZoom: 11,
+  }).setView(
+    {% if booking.carer_lat %}[{{ booking.carer_lat }}, {{ booking.carer_lng }}]{% else %}SERVICE_AREA_CENTER{% endif %},
+    13
+  );
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19,
+  }).addTo(map);
+
+  const carerIcon = L.divIcon({html:'<span class="material-symbols-outlined" style="color:#004ac6;font-size:32px;">medical_services</span>', className:'', iconSize:[32,32], iconAnchor:[16,16]});
+  const patientIcon = L.divIcon({html:'<span class="material-symbols-outlined" style="color:#ba1a1a;font-size:32px;">person_pin_circle</span>', className:'', iconSize:[32,32], iconAnchor:[16,32]});
+
+  let carerMarker = null, patientMarker = null;
+  const bounds = [];
+
+  {% if booking.carer_lat %}
+  carerMarker = L.marker([{{ booking.carer_lat }}, {{ booking.carer_lng }}], {icon: carerIcon}).addTo(map).bindPopup('Carer');
+  bounds.push([{{ booking.carer_lat }}, {{ booking.carer_lng }}]);
+  {% endif %}
+  {% if booking.patient_lat %}
+  patientMarker = L.marker([{{ booking.patient_lat }}, {{ booking.patient_lng }}], {icon: patientIcon}).addTo(map).bindPopup('Patient');
+  bounds.push([{{ booking.patient_lat }}, {{ booking.patient_lng }}]);
+  {% endif %}
+  if (bounds.length) map.fitBounds(bounds, {padding: [40,40]});
+
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const socket = new WebSocket(`${scheme}://${window.location.host}/ws/tracking/${bookingId}/`);
+  const dot = document.getElementById('conn-dot');
+
+  socket.onopen = () => { dot.className = 'w-2.5 h-2.5 rounded-full bg-success'; };
+  socket.onclose = () => { dot.className = 'w-2.5 h-2.5 rounded-full bg-outline'; };
+
+  socket.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const latlng = [d.lat, d.lng];
+    if (d.role === 'carer') {
+      if (carerMarker) carerMarker.setLatLng(latlng); else carerMarker = L.marker(latlng, {icon: carerIcon}).addTo(map).bindPopup('Carer');
+    } else {
+      if (patientMarker) patientMarker.setLatLng(latlng); else patientMarker = L.marker(latlng, {icon: patientIcon}).addTo(map).bindPopup('Patient');
+    }
+    map.panTo(latlng);
+  };
+
+  // Share my own live location.
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(
+      (pos) => {
+        const payload = JSON.stringify({lat: pos.coords.latitude, lng: pos.coords.longitude});
+        if (socket.readyState === WebSocket.OPEN) socket.send(payload);
+        const mine = [pos.coords.latitude, pos.coords.longitude];
+        if (myRole === 'carer') {
+          if (carerMarker) carerMarker.setLatLng(mine); else carerMarker = L.marker(mine, {icon: carerIcon}).addTo(map).bindPopup('You');
+        } else {
+          if (patientMarker) patientMarker.setLatLng(mine); else patientMarker = L.marker(mine, {icon: patientIcon}).addTo(map).bindPopup('You');
+        }
+      },
+      (err) => console.warn('Geolocation unavailable:', err.message),
+      {enableHighAccuracy: true, maximumAge: 5000, timeout: 10000}
+    );
+  }
+})();
+</script>
+{% endblock %}

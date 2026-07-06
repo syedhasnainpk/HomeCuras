@@ -1,0 +1,242 @@
+{% extends 'hc_base.html' %}
+{% load care_extras %}
+{% block title %}{{ care_request.title }} — HomeCuras{% endblock %}
+{% block page_title %}Care Request{% endblock %}
+
+{% block content %}
+<a href="/care/dashboard/{{ user.role }}/" class="text-body-sm text-on-surface-variant hover:text-primary flex items-center gap-1 w-fit mb-4"><span class="material-symbols-outlined text-base">arrow_back</span>Back to dashboard</a>
+
+<div class="grid grid-cols-12 gap-gutter">
+  <!-- Request info -->
+  <div class="col-span-12 lg:col-span-4">
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-start justify-between mb-3">
+        <h1 class="text-headline-sm text-on-surface">{{ care_request.title }}</h1>
+        <span class="text-[11px] px-2 py-1 rounded-full {% if care_request.status == 'open' %}bg-primary-fixed text-on-tertiary-fixed{% elif care_request.status == 'completed' %}bg-success-container text-on-success-container{% else %}bg-tertiary-fixed text-on-tertiary-fixed{% endif %}">{{ care_request.get_status_display }}</span>
+      </div>
+      <p class="text-body-sm text-on-surface-variant mb-4">{{ care_request.description }}</p>
+      <div class="border-t border-outline-variant pt-4 space-y-2 text-body-sm">
+        <div class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">badge</span>{{ care_request.get_required_carer_type_display }}</div>
+        <div class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">location_on</span>{{ care_request.location }}</div>
+        {% if care_request.budget %}<div class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">savings</span>Budget: ${{ care_request.budget }}</div>{% endif %}
+        <div class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">schedule</span>{{ care_request.created_at|timesince }} ago</div>
+      </div>
+      {% if user.role == 'receiver' and care_request.status == 'open' %}
+      <form method="post" action="{% url 'care:cancel_request' care_request.id %}" class="border-t border-outline-variant pt-4 mt-4" onsubmit="return confirm('Cancel this request? You\'ll be able to post a new one right after.');">
+        {% csrf_token %}
+        <button class="w-full py-2 border border-outline text-secondary rounded-full text-label-md font-bold inline-flex items-center justify-center gap-2"><span class="material-symbols-outlined text-base">cancel</span>Cancel Request</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div class="col-span-12 lg:col-span-8">
+
+    {% if user.role == 'carer' %}
+    <!-- Carer: send / update a quote -->
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-center gap-2 pb-4 border-b border-outline-variant mb-5">
+        <span class="material-symbols-outlined text-primary">request_quote</span>
+        <h4 class="text-headline-sm text-on-surface">Your quote</h4>
+      </div>
+
+      {% if not carer_profile.is_verified %}
+      <div class="flex items-start gap-2 rounded-xl bg-tertiary-fixed/60 p-4 text-body-sm text-on-surface-variant">
+        <span class="material-symbols-outlined text-primary">lock</span>
+        <span>Your account must be verified before you can send quotes. <a href="/care/onboarding/" class="text-primary font-bold underline">Complete onboarding</a>.</span>
+      </div>
+      {% elif existing_booking and existing_booking.status == 'accepted' %}
+      <div class="text-center py-4">
+        <span class="material-symbols-outlined text-success text-4xl">verified</span>
+        <p class="font-bold text-on-surface mt-1">Your quote of ${{ existing_booking.bid_amount }} was accepted!</p>
+        <a href="{% url 'chat:start' existing_booking.id %}" class="inline-flex items-center gap-1 mt-3 px-5 py-2 bg-primary text-white rounded-full text-label-md font-bold"><span class="material-symbols-outlined text-base">chat</span>Message client</a>
+      </div>
+      {% elif existing_booking and existing_booking.status in 'rejected cancelled completed' %}
+      <p class="text-body-md text-on-surface-variant">This quote is <strong>{{ existing_booking.get_status_display|lower }}</strong>.</p>
+      {% elif carer_profile.has_active_booking %}
+      <div class="flex items-start gap-2 rounded-xl bg-tertiary-fixed/60 p-4 text-body-sm text-on-surface-variant">
+        <span class="material-symbols-outlined text-primary">lock_clock</span>
+        <span>You have an active booking in progress. Complete it before quoting on new requests.</span>
+      </div>
+      {% else %}
+      <form method="post" action="{% url 'care:submit_bid' care_request.id %}" class="space-y-4">
+        {% csrf_token %}
+        <p class="text-body-md text-on-surface-variant">Set the price you'll charge for this job. The client sees your quote alongside others and chooses.</p>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Your price (USD)</label>
+          <div class="flex items-center rounded-lg border border-outline-variant bg-surface-container-lowest px-4 focus-within:border-primary">
+            <span class="text-on-surface-variant text-body-lg">$</span>
+            <input type="number" name="bid_amount" min="1" step="0.01" required value="{{ existing_booking.bid_amount|default:'' }}" placeholder="0.00" class="w-full py-3 px-2 bg-transparent focus:outline-none text-body-lg"/>
+          </div>
+        </div>
+        <button class="px-6 py-3 bg-primary text-white rounded-full font-bold inline-flex items-center gap-2"><span class="material-symbols-outlined">send</span>{% if existing_booking %}Update quote{% else %}Send quote{% endif %}</button>
+        {% if existing_booking %}<p class="text-body-sm text-on-surface-variant">Current quote: <strong>${{ existing_booking.bid_amount }}</strong> · {{ existing_booking.get_status_display }}</p>{% endif %}
+      </form>
+      {% endif %}
+    </div>
+
+    {% else %}
+    <!-- Receiver: quotes received -->
+    <div class="flex items-center justify-between mb-4">
+      <h4 class="text-headline-sm text-on-surface">Quotes received (<span id="quotes-count">{{ bids|length }}</span>)</h4>
+      <span id="quote-feed-status" class="flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-surface-container text-on-surface-variant font-bold"><span class="w-1.5 h-1.5 rounded-full bg-outline"></span>Live feed off</span>
+    </div>
+    <div id="quotes-list" class="flex flex-col gap-stack-md">
+      {% for b in bids %}
+      <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border {% if b.status == 'accepted' %}border-primary{% else %}border-outline-variant{% endif %}" data-booking-id="{{ b.id }}">
+        <div class="flex items-start gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary text-xl font-bold overflow-hidden shrink-0">{% if b.carer.profile_picture %}<img class="w-full h-full object-cover" src="{{ b.carer.profile_picture.url }}"/>{% else %}{{ b.carer.user.name|first|upper }}{% endif %}</div>
+          <div class="flex-1">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <a href="{% url 'care:carer_profile' b.carer.pk %}" class="font-bold text-on-surface hover:text-primary">{{ b.carer.user.name }}</a>
+                <p class="text-body-sm text-primary">{{ b.carer.get_category_display }}</p>
+                <div class="flex items-center gap-3 mt-1 text-body-sm text-on-surface-variant">
+                  <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings:'FILL' 1;">star</span>{{ b.carer.average_rating }} ({{ b.carer.total_reviews }})</span>
+                  <span>{{ b.carer.years_of_experience }} yrs</span>
+                  {% with d=b.carer|distance_to:care_request %}{% if d %}<span class="flex items-center gap-1 text-primary font-bold"><span class="material-symbols-outlined text-[16px]">near_me</span>{{ d }} km away</span>{% endif %}{% endwith %}
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="text-[11px] text-on-surface-variant">Quoted</p>
+                <p class="text-headline-md font-bold text-primary leading-none">${{ b.bid_amount|default:'—' }}</p>
+                <span class="text-[11px] px-2 py-1 rounded-full inline-block mt-1 {% if b.status == 'accepted' %}bg-success-container text-on-success-container{% elif b.status == 'pending' %}bg-tertiary-fixed text-on-tertiary-fixed{% else %}bg-surface-container text-on-surface-variant{% endif %}">{{ b.get_status_display }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mt-4">
+              {% if b.status == 'pending' %}
+                <form method="post" action="{% url 'care:update_booking' b.id %}"><input type="hidden" name="status" value="accepted">{% csrf_token %}<button class="px-5 py-2 bg-primary text-white rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">check</span>Accept quote</button></form>
+                <form method="post" action="{% url 'care:update_booking' b.id %}"><input type="hidden" name="status" value="rejected">{% csrf_token %}<button class="px-5 py-2 border border-outline text-secondary rounded-full text-label-md font-bold">Decline</button></form>
+              {% elif b.status == 'accepted' %}
+                <a href="{% url 'chat:start' b.id %}" class="px-4 py-2 bg-surface-container-low rounded-full text-label-md font-bold text-primary inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">chat</span>Message</a>
+                {% if b.is_paid %}
+                <a href="{% url 'care:track_booking' b.id %}" class="px-4 py-2 border border-primary text-primary rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">near_me</span>Track live</a>
+                <form method="post" action="{% url 'care:update_booking' b.id %}"><input type="hidden" name="status" value="completed">{% csrf_token %}<button class="px-4 py-2 bg-success text-white rounded-full text-label-md font-bold">Mark complete</button></form>
+                {% else %}
+                <a href="{% url 'payments:checkout' b.id %}" class="px-4 py-2 border border-primary text-primary rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">credit_card</span>Pay ${{ b.bid_amount }}</a>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div id="quotes-empty" class="bg-white rounded-2xl p-12 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant" style="{% if bids %}display:none;{% endif %}">
+      <span class="material-symbols-outlined text-[56px] text-outline-variant">forum</span>
+      <p class="text-body-lg font-bold text-on-surface mt-2">No quotes yet</p>
+      <p class="text-body-sm text-on-surface-variant">Verified carers who are online will send you quotes shortly.</p>
+      <a href="/care/carers/" class="text-primary font-bold hover:underline text-body-sm">Browse carers</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if user.role != 'carer' %}
+<script>
+(function () {
+  const requestId = {{ care_request.id }};
+  const statusEl = document.getElementById('quote-feed-status');
+  const listEl = document.getElementById('quotes-list');
+  const emptyEl = document.getElementById('quotes-empty');
+  const countEl = document.getElementById('quotes-count');
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const socket = new WebSocket(`${scheme}://${window.location.host}/ws/quote-feed/${requestId}/`);
+
+  socket.onopen = () => {
+    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-success"></span>Live feed on';
+    statusEl.className = 'flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-success-container text-on-success-container font-bold';
+  };
+  socket.onclose = () => {
+    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>Live feed off';
+    statusEl.className = 'flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-surface-container text-on-surface-variant font-bold';
+  };
+
+  function csrfToken() {
+    const m = document.cookie.match(/csrftoken=([^;]+)/);
+    return m ? m[1] : '';
+  }
+
+  function actionButtons(d) {
+    if (d.status === 'pending') {
+      return `
+        <form class="accept-form"><button type="submit" class="px-5 py-2 bg-primary text-white rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">check</span>Accept quote</button></form>
+        <form class="reject-form"><button type="submit" class="px-5 py-2 border border-outline text-secondary rounded-full text-label-md font-bold">Decline</button></form>`;
+    }
+    return '';
+  }
+
+  function renderCard(d) {
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant';
+    card.dataset.bookingId = d.booking_id;
+    const initials = (d.carer_name || '?').charAt(0).toUpperCase();
+    const avatar = d.profile_picture
+      ? `<img class="w-full h-full object-cover" src="${d.profile_picture}"/>`
+      : initials;
+    card.innerHTML = `
+      <div class="flex items-start gap-4">
+        <div class="w-14 h-14 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary text-xl font-bold overflow-hidden shrink-0">${avatar}</div>
+        <div class="flex-1">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <a href="${d.profile_url}" class="font-bold text-on-surface hover:text-primary">${d.carer_name}</a>
+              <p class="text-body-sm text-primary">${d.category_display}</p>
+              <div class="flex items-center gap-3 mt-1 text-body-sm text-on-surface-variant">
+                <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings:'FILL' 1;">star</span>${d.rating} (${d.review_count})</span>
+                <span>${d.years_of_experience} yrs</span>
+                ${d.distance_km != null ? `<span class="flex items-center gap-1 text-primary font-bold"><span class="material-symbols-outlined text-[16px]">near_me</span>${d.distance_km} km away</span>` : ''}
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] text-on-surface-variant">Quoted</p>
+              <p class="text-headline-md font-bold text-primary leading-none">$${d.bid_amount ?? '—'}</p>
+              <span class="quote-status-badge text-[11px] px-2 py-1 rounded-full inline-block mt-1 bg-tertiary-fixed text-on-tertiary-fixed">${d.status_display}</span>
+            </div>
+          </div>
+          <div class="action-row flex flex-wrap gap-2 mt-4">${actionButtons(d)}</div>
+        </div>
+      </div>`;
+    wireActions(card, d.booking_id);
+    return card;
+  }
+
+  function wireActions(card, bookingId) {
+    const accept = card.querySelector('.accept-form');
+    const reject = card.querySelector('.reject-form');
+    if (accept) accept.addEventListener('submit', (e) => { e.preventDefault(); updateBooking(bookingId, 'accepted'); });
+    if (reject) reject.addEventListener('submit', (e) => { e.preventDefault(); updateBooking(bookingId, 'rejected'); });
+  }
+
+  function updateBooking(bookingId, status) {
+    fetch(`/care/booking/${bookingId}/update/`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken()},
+      body: `status=${encodeURIComponent(status)}`,
+    }).then(() => window.location.reload());
+  }
+
+  // Re-wire the accept/reject forms already rendered server-side on load.
+  document.querySelectorAll('#quotes-list [data-booking-id]').forEach((card) => {
+    wireActions(card, card.dataset.bookingId);
+  });
+
+  socket.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    emptyEl.style.display = 'none';
+    const existing = listEl.querySelector(`[data-booking-id="${d.booking_id}"]`);
+    if (existing) {
+      existing.replaceWith(renderCard(d));
+    } else {
+      listEl.prepend(renderCard(d));
+      countEl.textContent = (parseInt(countEl.textContent, 10) || 0) + 1;
+    }
+  };
+})();
+</script>
+{% endif %}
+{% endblock %}

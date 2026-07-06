@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "homecuras",
+      "runtimeExecutable": "daphne",
+      "runtimeArgs": ["-b", "127.0.0.1", "-p", "8000", "homecuras.asgi:application"],
+      "port": 8000
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{% extends 'hc_base.html' %}
+{% block title %}Messages — HomeCuras{% endblock %}
+{% block page_title %}Messages{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <h1 class="text-headline-lg text-on-surface mb-1">Messages</h1>
+  <p class="text-body-md text-on-surface-variant mb-6">Conversations tied to your bookings.</p>
+
+  {% if rooms %}
+  <div class="bg-white rounded-2xl shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant divide-y divide-outline-variant overflow-hidden">
+    {% for room in rooms %}{% with other=room.participants.all|first %}
+    <a href="{% url 'chat:room' room.id %}" class="flex items-center gap-4 p-4 hover:bg-surface-container-low transition-colors">
+      <div class="w-12 h-12 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary font-bold shrink-0">{{ room.booking.care_request.title|first|upper }}</div>
+      <div class="flex-1 min-w-0">
+        <div class="flex justify-between items-center">
+          <h5 class="font-bold text-on-surface truncate">{{ room.booking.care_request.title|truncatechars:36 }}</h5>
+          {% if room.last_message %}<span class="text-[11px] text-on-surface-variant">{{ room.last_message.created_at|timesince }} ago</span>{% endif %}
+        </div>
+        <p class="text-body-sm text-on-surface-variant truncate">{% if room.last_message %}{{ room.last_message.sender.name }}: {{ room.last_message.content|truncatechars:52 }}{% else %}No messages yet — say hello 👋{% endif %}</p>
+      </div>
+      <span class="material-symbols-outlined text-on-surface-variant">chevron_right</span>
+    </a>
+    {% endwith %}{% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl p-12 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+    <span class="material-symbols-outlined text-[56px] text-outline-variant">forum</span>
+    <p class="text-body-lg font-bold text-on-surface mt-3">No conversations yet</p>
+    <p class="text-body-sm text-on-surface-variant">A chat opens automatically once a booking is accepted.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

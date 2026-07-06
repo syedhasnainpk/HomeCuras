@@ -1,0 +1,139 @@
+{% extends 'hc_base.html' %}
+{% block title %}Register — HomeCuras{% endblock %}
+{% block page_title %}Create account{% endblock %}
+
+{% block content %}
+<div class="flex justify-center py-6">
+  <div class="w-full max-w-lg">
+    <div class="text-center mb-8">
+      <div class="w-16 h-16 rounded-2xl bg-primary-fixed flex items-center justify-center mx-auto mb-4">
+        <span class="material-symbols-outlined text-primary text-4xl">clinical_notes</span>
+      </div>
+      <h1 class="text-headline-lg text-on-surface">Join HomeCuras</h1>
+      <p class="text-body-md text-on-surface-variant mt-1">Find care, or offer it — set up in a minute</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <form method="post" enctype="multipart/form-data" novalidate class="space-y-5">
+        {% csrf_token %}
+
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">I want to…</label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="cursor-pointer">
+              <input type="radio" name="role" value="receiver" class="peer sr-only" {% if form.role.value == 'receiver' or not form.role.value %}checked{% endif %}>
+              <div class="p-4 rounded-xl border border-outline-variant peer-checked:border-primary peer-checked:bg-primary-fixed/40 transition-all">
+                <span class="material-symbols-outlined text-primary text-3xl">person_add</span>
+                <p class="font-bold text-on-surface mt-1">Find Care</p>
+                <p class="text-body-sm text-on-surface-variant">I need a caregiver</p>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="role" value="carer" class="peer sr-only" {% if form.role.value == 'carer' %}checked{% endif %}>
+              <div class="p-4 rounded-xl border border-outline-variant peer-checked:border-primary peer-checked:bg-primary-fixed/40 transition-all">
+                <span class="material-symbols-outlined text-primary text-3xl">badge</span>
+                <p class="font-bold text-on-surface mt-1">Provide Care</p>
+                <p class="text-body-sm text-on-surface-variant">I'm a professional</p>
+              </div>
+            </label>
+          </div>
+          {% for e in form.role.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+        </div>
+
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Full name</label>
+          <input type="text" name="name" value="{{ form.name.value|default:'' }}" required placeholder="Jane Doe"
+                 class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.name.errors %}border-error{% endif %}"/>
+          {% for e in form.name.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-label-md text-on-surface-variant mb-2">Email</label>
+            <input type="email" name="email" value="{{ form.email.value|default:'' }}" required placeholder="you@example.com"
+                   class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.email.errors %}border-error{% endif %}"/>
+            {% for e in form.email.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+          </div>
+          <div>
+            <label class="block text-label-md text-on-surface-variant mb-2">Phone</label>
+            <input type="text" name="phone" value="{{ form.phone.value|default:'' }}" placeholder="+1 …"
+                   class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest"/>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-label-md text-on-surface-variant mb-2">Password</label>
+            <input type="password" name="password" required placeholder="••••••••"
+                   class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.password.errors %}border-error{% endif %}"/>
+            {% for e in form.password.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+          </div>
+          <div>
+            <label class="block text-label-md text-on-surface-variant mb-2">Confirm password</label>
+            <input type="password" name="confirm_password" required placeholder="••••••••"
+                   class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.confirm_password.errors %}border-error{% endif %}"/>
+            {% for e in form.confirm_password.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+          </div>
+        </div>
+
+        <!-- Caregiver-only fields (revealed when Provide Care is selected) -->
+        <div id="carer-fields" class="hidden space-y-5 border-t border-outline-variant pt-5">
+          <div class="flex items-center gap-2 text-primary">
+            <span class="material-symbols-outlined">badge</span>
+            <p class="font-bold text-on-surface">Provider details</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-label-md text-on-surface-variant mb-2">Specialisation</label>
+              <select name="category" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest">
+                <option value="">— Select —</option>
+                {% for val, label in category_choices %}<option value="{{ val }}" {% if request.POST.category == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="block text-label-md text-on-surface-variant mb-2">Years of experience</label>
+              <input type="number" name="years_of_experience" min="0" max="50" value="{{ request.POST.years_of_experience|default:'' }}" placeholder="0" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest"/>
+            </div>
+          </div>
+          <div>
+            <label class="block text-label-md text-on-surface-variant mb-2">Location</label>
+            <input type="text" name="location" value="{{ request.POST.location|default:'' }}" placeholder="City or area you serve" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest"/>
+          </div>
+          <div>
+            <label class="block text-label-md text-on-surface-variant mb-2">Bio</label>
+            <textarea name="bio" rows="3" placeholder="Your experience, qualifications, approach to care…" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest">{{ request.POST.bio|default:'' }}</textarea>
+          </div>
+
+          <div class="flex items-start gap-2 rounded-xl bg-surface-container-low p-3 text-body-sm text-on-surface-variant">
+            <span class="material-symbols-outlined text-primary text-[18px]">verified_user</span>
+            <span>After signing up you'll complete <strong>practitioner onboarding</strong> — uploading your CNIC, degree and PNC card for verification.</span>
+          </div>
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="flex items-center gap-2 text-error text-body-sm"><span class="material-symbols-outlined text-base">error</span>{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+        {% endif %}
+
+        <button type="submit" class="w-full py-3 bg-primary text-white rounded-full font-bold hover:brightness-110 transition-all">Create account</button>
+      </form>
+    </div>
+    <p class="text-center text-body-sm text-on-surface-variant mt-6">
+      Already have an account? <a href="{% url 'accounts:login' %}" class="text-primary font-bold hover:underline">Sign in</a>
+    </p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const carerFields = document.getElementById('carer-fields');
+    const roleInputs = document.querySelectorAll('input[name="role"]');
+    function sync() {
+      const selected = document.querySelector('input[name="role"]:checked');
+      const isCarer = selected && selected.value === 'carer';
+      carerFields.classList.toggle('hidden', !isCarer);
+    }
+    roleInputs.forEach(r => r.addEventListener('change', sync));
+    sync();
+  })();
+</script>
+{% endblock %}

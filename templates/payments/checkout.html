@@ -1,0 +1,63 @@
+{% extends 'hc_base.html' %}
+{% block title %}Checkout — HomeCuras{% endblock %}
+{% block page_title %}Checkout{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto">
+  <a href="{% url 'care:request_detail' booking.care_request.id %}" class="text-body-sm text-on-surface-variant hover:text-primary flex items-center gap-1 w-fit mb-4"><span class="material-symbols-outlined text-base">arrow_back</span>Back to booking</a>
+
+  <div class="bg-white rounded-2xl p-8 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+    <div class="text-center mb-6">
+      <div class="w-16 h-16 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary mx-auto mb-3"><span class="material-symbols-outlined text-4xl">lock</span></div>
+      <h1 class="text-headline-md text-on-surface">Authorize payment</h1>
+      <p class="text-body-sm text-on-surface-variant">Funds are held securely and only charged once your care is completed.</p>
+    </div>
+
+    <div class="rounded-xl bg-surface-container-low p-4 mb-6 space-y-2 text-body-sm">
+      <div class="flex justify-between"><span class="text-on-surface-variant">Service</span><span class="font-bold">{{ booking.care_request.title|truncatechars:30 }}</span></div>
+      <div class="flex justify-between"><span class="text-on-surface-variant">Carer</span><span class="font-bold">{{ booking.carer.user.name }}</span></div>
+      <div class="border-t border-outline-variant my-2"></div>
+      <div class="flex justify-between"><span class="text-on-surface-variant">Service amount</span><span>${{ payment.amount }}</span></div>
+      <div class="flex justify-between"><span class="text-on-surface-variant">Platform fee (incl.)</span><span class="text-on-surface-variant">${{ payment.platform_fee }}</span></div>
+      <div class="flex justify-between text-body-lg font-bold pt-1"><span>Total hold</span><span class="text-primary">${{ payment.amount }} {{ payment.currency|upper }}</span></div>
+    </div>
+
+    {% if provider == 'safepay' %}
+    <a href="{{ payment.checkout_url }}" class="w-full py-3 bg-primary text-white rounded-full font-bold hover:brightness-110 inline-flex items-center justify-center gap-2">
+      <span class="material-symbols-outlined">lock</span>Pay {{ payment.amount }} {{ payment.currency|upper }} with Safepay
+    </a>
+    <p class="text-center text-body-sm text-on-surface-variant mt-4"><span class="material-symbols-outlined text-base align-middle">verified_user</span> Secured by Safepay</p>
+    {% elif mock_mode %}
+    <div class="flex items-start gap-2 rounded-xl bg-surface-container p-3 mb-4 text-body-sm text-on-surface-variant"><span class="material-symbols-outlined text-base">info</span><span><strong>Test mode.</strong> No payment gateway configured — this simulates an authorization so you can try the full flow.</span></div>
+    <form method="post" action="{% url 'payments:confirm' payment.id %}">{% csrf_token %}
+      <button class="w-full py-3 bg-primary text-white rounded-full font-bold hover:brightness-110 inline-flex items-center justify-center gap-2"><span class="material-symbols-outlined">lock</span>Authorize ${{ payment.amount }}</button>
+    </form>
+    {% else %}
+    <form id="payment-form">
+      <div id="payment-element" class="mb-4"></div>
+      <button id="submit-btn" class="w-full py-3 bg-primary text-white rounded-full font-bold"><span class="material-symbols-outlined align-middle">lock</span> Authorize ${{ payment.amount }}</button>
+      <p id="payment-message" class="text-error text-body-sm mt-2"></p>
+    </form>
+    <p class="text-center text-body-sm text-on-surface-variant mt-4"><span class="material-symbols-outlined text-base align-middle">verified_user</span> Secured by Stripe</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if provider == 'stripe' %}
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+  const stripe = Stripe("{{ stripe_pk }}");
+  const elements = stripe.elements({ clientSecret: "{{ payment.stripe_client_secret }}" });
+  elements.create("payment").mount("#payment-element");
+  document.getElementById("payment-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    document.getElementById("submit-btn").disabled = true;
+    const { error } = await stripe.confirmPayment({ elements, confirmParams: { return_url: window.location.origin + "{% url 'payments:confirm' payment.id %}" }, redirect: "if_required" });
+    if (error) { document.getElementById("payment-message").textContent = error.message; document.getElementById("submit-btn").disabled = false; }
+    else { const f=document.createElement("form"); f.method="POST"; f.action="{% url 'payments:confirm' payment.id %}"; f.innerHTML='{% csrf_token %}'; document.body.appendChild(f); f.submit(); }
+  });
+</script>
+{% endif %}
+{% endblock %}

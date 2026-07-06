@@ -1,0 +1,272 @@
+{% extends 'hc_base.html' %}
+{% load care_extras %}
+{% block title %}Provider Dashboard — HomeCuras{% endblock %}
+{% block page_title %}Provider Dashboard{% endblock %}
+
+{% block content %}
+{% if not profile %}
+<div class="bg-white rounded-2xl p-8 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+  <span class="material-symbols-outlined text-[56px] text-primary">badge</span>
+  <h3 class="text-headline-sm text-on-surface mt-2">Complete your provider profile</h3>
+  <p class="text-body-md text-on-surface-variant mb-5">Set up your profile to appear in searches and receive care requests.</p>
+  <a href="/care/profile/setup/" class="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-full font-bold"><span class="material-symbols-outlined">edit</span>Set Up Profile</a>
+</div>
+{% else %}
+
+<!-- Profile + availability header -->
+<div class="grid grid-cols-12 gap-gutter mb-stack-lg">
+  <div class="col-span-12 lg:col-span-8 bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant flex items-center gap-5">
+    <div class="w-20 h-20 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary text-3xl font-bold overflow-hidden shrink-0">{% if profile.profile_picture %}<img class="w-full h-full object-cover" src="{{ profile.profile_picture.url }}"/>{% else %}{{ user.name|first|upper }}{% endif %}</div>
+    <div class="flex-1">
+      <h3 class="text-headline-sm text-on-surface">{{ user.name }}</h3>
+      <p class="text-body-md text-on-surface-variant">{{ profile.get_category_display }} • {{ profile.years_of_experience }} yrs exp</p>
+      <div class="flex items-center gap-3 mt-2 flex-wrap">
+        <span class="flex items-center gap-1 text-body-sm"><span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings:'FILL' 1;">star</span>{{ profile.average_rating }} ({{ profile.total_reviews }})</span>
+        {% if profile.is_verified %}
+        <span class="flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-success-container text-on-success-container font-bold"><span class="material-symbols-outlined text-[14px]">verified</span>Verified</span>
+        {% else %}
+        <span class="flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-bold"><span class="material-symbols-outlined text-[14px]">pending</span>Pending verification</span>
+        {% endif %}
+      </div>
+    </div>
+    <a href="/care/profile/setup/" class="px-4 py-2 border border-outline-variant rounded-full text-label-md font-bold text-on-surface-variant hover:bg-surface-container-low">Edit</a>
+  </div>
+
+  <!-- Go online / offline (inDrive-style) -->
+  <div class="col-span-12 lg:col-span-4 bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant flex flex-col">
+    <div class="flex items-center gap-2 mb-3">
+      <span class="w-2.5 h-2.5 rounded-full {% if profile.is_online %}bg-success{% else %}bg-outline{% endif %}"></span>
+      <h4 class="text-body-lg font-bold text-on-surface">{% if profile.is_online %}You're online{% else %}You're offline{% endif %}</h4>
+    </div>
+    <p class="text-body-sm text-on-surface-variant mb-4">{% if profile.is_online %}You're visible to care receivers and can receive requests.{% else %}Go online to start receiving care requests.{% endif %}</p>
+    <form id="availability-form" method="post" action="{% url 'care:update_availability' %}" class="mt-auto">
+      {% csrf_token %}
+      <input type="hidden" name="availability_status" value="{% if profile.is_online %}offline{% else %}online{% endif %}">
+      <input type="hidden" name="latitude" id="avail-lat">
+      <input type="hidden" name="longitude" id="avail-lng">
+      <button id="availability-submit" class="w-full py-3 rounded-full font-bold inline-flex items-center justify-center gap-2 {% if profile.is_online %}bg-surface-container text-on-surface{% else %}bg-primary text-white{% endif %}">
+        <span class="material-symbols-outlined">{% if profile.is_online %}pause_circle{% else %}bolt{% endif %}</span>
+        <span id="availability-btn-label">{% if profile.is_online %}Go offline{% else %}Go online — start working{% endif %}</span>
+      </button>
+      <p id="availability-error" class="hidden text-error text-body-sm mt-2"><span class="material-symbols-outlined text-[16px] align-middle">location_off</span> Location permission is required to go online. Please allow location access for this site and try again.</p>
+    </form>
+  </div>
+</div>
+
+{% if not profile.is_verified %}
+<div class="flex items-start gap-3 rounded-2xl bg-tertiary-fixed/60 border border-outline-variant p-4 mb-stack-lg">
+  <span class="material-symbols-outlined text-primary">info</span>
+  <div class="flex-1">
+    <p class="font-bold text-on-surface">Get verified to receive work</p>
+    <p class="text-body-sm text-on-surface-variant">
+      Upload your CNIC (both sides), degree, PNC card and your bank IBAN for payouts.
+      {% if profile.documents_complete and profile.bank_details_complete %}Everything is submitted and under review.
+      {% elif profile.documents_complete %}Documents submitted — add your bank IBAN to finish.
+      {% elif profile.bank_details_complete %}Bank details saved — some documents are still missing.
+      {% else %}Some documents and your bank IBAN are still missing.{% endif %}
+    </p>
+  </div>
+  <a href="/care/onboarding/" class="px-4 py-2 bg-primary text-white rounded-full text-label-md font-bold whitespace-nowrap">{% if profile.documents_complete and profile.bank_details_complete %}View{% else %}Complete onboarding{% endif %}</a>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-12 gap-gutter">
+  <!-- Matching open requests -->
+  <div class="col-span-12 lg:col-span-7 flex flex-col gap-stack-md">
+    {% if is_busy %}
+    <h4 class="text-headline-sm text-on-surface">Matching Care Requests</h4>
+    <div class="bg-white rounded-2xl p-8 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <span class="material-symbols-outlined text-[56px] text-primary">lock_clock</span>
+      <h5 class="text-body-lg font-bold text-on-surface mt-2">You have an active booking</h5>
+      <p class="text-body-sm text-on-surface-variant mb-4">
+        {% if active_booking %}Finish "{{ active_booking.care_request.title }}" for {{ active_booking.care_request.receiver.name }}{% else %}Finish your current job{% endif %}
+        before new requests appear here — one job at a time keeps things focused.
+      </p>
+      {% if active_booking %}
+      <a href="{% url 'care:request_detail' active_booking.care_request.id %}" class="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-full font-bold"><span class="material-symbols-outlined">near_me</span>Go to active booking</a>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="flex items-center justify-between">
+      <h4 class="text-headline-sm text-on-surface">Matching Care Requests</h4>
+      <span id="feed-status" class="flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-surface-container text-on-surface-variant font-bold"><span class="w-1.5 h-1.5 rounded-full bg-outline"></span>Live feed off</span>
+    </div>
+    <div id="live-requests"></div>
+    {% for req in open_requests %}
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <h5 class="text-body-lg font-bold text-on-surface">{{ req.title }}</h5>
+          <p class="text-body-sm text-on-surface-variant">
+            {{ req.created_at|timesince }} ago • {{ req.location }}
+            {% with d=profile|distance_to:req %}{% if d %} • <span class="text-primary font-bold">{{ d }} km away</span>{% endif %}{% endwith %}
+          </p>
+        </div>
+        {% if req.budget %}<span class="px-3 py-1 bg-success-container text-on-success-container rounded-full text-label-sm">${{ req.budget }}</span>{% endif %}
+      </div>
+      <p class="text-body-sm text-on-surface-variant mb-4">{{ req.description|truncatechars:130 }}</p>
+      {% if profile.is_verified %}
+      <form method="post" action="{% url 'care:submit_bid' req.id %}" class="flex flex-wrap items-center gap-2">
+        {% csrf_token %}
+        <div class="flex items-center rounded-full border border-outline-variant bg-surface-container-lowest px-3 focus-within:border-primary">
+          <span class="text-on-surface-variant">$</span>
+          <input type="number" name="bid_amount" min="1" step="0.01" required placeholder="Your price" class="w-28 py-2 px-1 bg-transparent focus:outline-none text-body-sm"/>
+        </div>
+        <button class="px-5 py-2 bg-primary text-white rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">send</span>Send quote</button>
+        <a href="{% url 'care:request_detail' req.id %}" class="px-4 py-2 text-primary font-bold text-label-md">Details</a>
+      </form>
+      {% else %}
+      <a href="/care/onboarding/" class="inline-flex items-center gap-2 px-5 py-2 border border-primary text-primary rounded-full text-label-md font-bold"><span class="material-symbols-outlined text-base">lock</span>Get verified to quote</a>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="bg-white rounded-2xl p-10 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <span class="material-symbols-outlined text-[56px] text-outline-variant">inbox</span>
+      <p class="text-body-md text-on-surface-variant mt-2">No matching requests right now</p>
+    </div>
+    {% endfor %}
+    {% endif %}
+  </div>
+
+  <!-- Incoming bookings -->
+  <div class="col-span-12 lg:col-span-5 flex flex-col gap-stack-md">
+    <h4 class="text-headline-sm text-on-surface">My Bookings</h4>
+    <div class="bg-white rounded-2xl p-4 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant flex flex-col gap-2">
+      {% for b in bookings %}
+      <div class="p-3 rounded-xl bg-surface-container-low">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-body-sm font-bold">{{ b.care_request.title }}</p>
+            <p class="text-[12px] text-on-surface-variant">{{ b.care_request.receiver.name }}</p>
+          </div>
+          <span class="text-[11px] px-2 py-1 rounded-full {% if b.status == 'accepted' %}bg-success-container text-on-success-container{% elif b.status == 'completed' %}bg-surface-container text-on-surface-variant{% elif b.status == 'pending' %}bg-tertiary-fixed text-on-tertiary-fixed{% else %}bg-error-container text-on-error-container{% endif %}">{{ b.get_status_display }}</span>
+        </div>
+        {% if b.bid_amount %}<p class="text-[12px] text-on-surface-variant mt-1">Your quote: <span class="font-bold text-primary">${{ b.bid_amount }}</span></p>{% endif %}
+        {% if b.status == 'pending' %}
+        <form method="post" action="{% url 'care:update_booking' b.id %}" class="mt-2">{% csrf_token %}<input type="hidden" name="status" value="cancelled"><button class="w-full py-1.5 border border-outline text-secondary rounded-lg text-label-sm font-bold">Withdraw quote</button></form>
+        {% elif b.status == 'accepted' %}
+        <div class="flex gap-2 mt-2">
+          <a href="{% url 'chat:start' b.id %}" class="flex-1 text-center py-1.5 bg-surface-container text-primary rounded-lg text-label-sm font-bold inline-flex items-center justify-center gap-1"><span class="material-symbols-outlined text-base">chat</span>Message</a>
+          {% if b.is_paid %}<a href="{% url 'care:track_booking' b.id %}" class="flex-1 text-center py-1.5 bg-primary text-white rounded-lg text-label-sm font-bold inline-flex items-center justify-center gap-1"><span class="material-symbols-outlined text-base">near_me</span>Go to patient</a>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% empty %}
+      <p class="text-body-sm text-on-surface-variant p-3">No bookings yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if profile %}
+<script>
+(function () {
+  // Location is mandatory to go online — patients rely on it for distance,
+  // and unlocated carers shouldn't be matched. Going offline never needs it.
+  const availForm = document.getElementById('availability-form');
+  const errorEl = document.getElementById('availability-error');
+  const submitBtn = document.getElementById('availability-submit');
+  const labelEl = document.getElementById('availability-btn-label');
+
+  if (availForm) {
+    availForm.addEventListener('submit', (e) => {
+      const statusField = availForm.querySelector('input[name="availability_status"]');
+      if (statusField.value !== 'online') return; // going offline — no location needed
+
+      const latField = document.getElementById('avail-lat');
+      const lngField = document.getElementById('avail-lng');
+      if (latField.value) return; // already captured this session, let it submit
+
+      e.preventDefault();
+      errorEl.classList.add('hidden');
+
+      if (!navigator.geolocation) {
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      const originalLabel = labelEl.textContent;
+      labelEl.textContent = 'Getting your location…';
+      submitBtn.disabled = true;
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          latField.value = pos.coords.latitude;
+          lngField.value = pos.coords.longitude;
+          availForm.submit();
+        },
+        () => {
+          labelEl.textContent = originalLabel;
+          submitBtn.disabled = false;
+          errorEl.classList.remove('hidden');
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      );
+    });
+  }
+})();
+</script>
+{% if not is_busy %}
+<script>
+(function () {
+  const category = "{{ profile.category }}";
+  const statusEl = document.getElementById('feed-status');
+  const listEl = document.getElementById('live-requests');
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const socket = new WebSocket(`${scheme}://${window.location.host}/ws/care-feed/${category}/`);
+
+  socket.onopen = () => {
+    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-success"></span>Live feed on';
+    statusEl.className = 'flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-success-container text-on-success-container font-bold';
+  };
+  socket.onclose = () => {
+    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>Live feed off';
+    statusEl.className = 'flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-surface-container text-on-surface-variant font-bold';
+  };
+
+  function csrfToken() {
+    const m = document.cookie.match(/csrftoken=([^;]+)/);
+    return m ? m[1] : '';
+  }
+
+  socket.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border-2 border-primary mb-stack-md';
+    card.innerHTML = `
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-primary text-white font-bold uppercase tracking-wider">New · just now</span>
+          <h5 class="text-body-lg font-bold text-on-surface mt-1">${d.title}</h5>
+          <p class="text-body-sm text-on-surface-variant">${d.location}${d.distance_km != null ? ` • <span class="text-primary font-bold">${d.distance_km} km away</span>` : ''}</p>
+        </div>
+        ${d.budget ? `<span class="px-3 py-1 bg-success-container text-on-success-container rounded-full text-label-sm">$${d.budget}</span>` : ''}
+      </div>
+      <p class="text-body-sm text-on-surface-variant mb-4">${d.description}</p>
+      <form class="flex flex-wrap items-center gap-2 bid-form">
+        <div class="flex items-center rounded-full border border-outline-variant bg-surface-container-lowest px-3 focus-within:border-primary">
+          <span class="text-on-surface-variant">$</span>
+          <input type="number" name="bid_amount" min="1" step="0.01" required placeholder="Your price" class="w-28 py-2 px-1 bg-transparent focus:outline-none text-body-sm"/>
+        </div>
+        <button type="submit" class="px-5 py-2 bg-primary text-white rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">send</span>Send quote</button>
+        <a href="${d.detail_url}" class="px-4 py-2 text-primary font-bold text-label-md">Details</a>
+      </form>`;
+    card.querySelector('.bid-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      const amount = this.bid_amount.value;
+      fetch(d.bid_url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken()},
+        body: `bid_amount=${encodeURIComponent(amount)}`,
+      }).then(() => window.location.reload());
+    });
+    listEl.prepend(card);
+  };
+})();
+</script>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'hc_base.html' %}
+{% block title %}Profile — HomeCuras{% endblock %}
+{% block page_title %}Profile &amp; Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="mb-6">
+    <h1 class="text-headline-lg text-on-surface">Your Provider Profile</h1>
+    <p class="text-body-md text-on-surface-variant">Complete your profile to appear in care receiver searches.</p>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" novalidate class="bg-white rounded-2xl p-6 md:p-8 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant space-y-5">
+    {% csrf_token %}
+    <div class="flex items-center gap-4 pb-4 border-b border-outline-variant">
+      <div class="w-20 h-20 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary text-3xl">
+        <span class="material-symbols-outlined text-4xl">badge</span>
+      </div>
+      <div class="flex-1">
+        <label class="block text-label-md text-on-surface-variant mb-2">Profile picture</label>
+        <input type="file" name="profile_picture" accept="image/*" class="text-body-sm file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-primary-fixed file:text-primary file:font-bold"/>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-label-md text-on-surface-variant mb-2">Specialisation</label>
+        <select name="category" required class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest {% if form.category.errors %}border-error{% endif %}">
+          <option value="">— Select —</option>
+          {% for val, label in form.fields.category.choices %}{% if val %}<option value="{{ val }}" {% if form.category.value == val %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+        </select>
+        {% for e in form.category.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+      </div>
+      <div>
+        <label class="block text-label-md text-on-surface-variant mb-2">Years of experience</label>
+        <input type="number" name="years_of_experience" min="0" max="50" value="{{ form.years_of_experience.value|default:'0' }}" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest"/>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-label-md text-on-surface-variant mb-2">Location</label>
+      <input type="text" name="location" value="{{ form.location.value|default:'' }}" placeholder="City or area you serve" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest"/>
+    </div>
+    <div>
+      <label class="block text-label-md text-on-surface-variant mb-2">Bio</label>
+      <textarea name="bio" rows="5" placeholder="Your experience, qualifications, approach to care…" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest">{{ form.bio.value|default:'' }}</textarea>
+    </div>
+
+    <!-- Verification documents -->
+    <div class="rounded-xl bg-surface-container-low p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary">verified_user</span>
+          <p class="font-bold text-on-surface">Verification documents</p>
+        </div>
+        {% if profile.is_verified %}
+        <span class="text-[11px] px-3 py-1 rounded-full bg-success-container text-on-success-container font-bold">Verified</span>
+        {% else %}
+        <span class="text-[11px] px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-bold">Pending review</span>
+        {% endif %}
+      </div>
+      <p class="text-body-sm text-on-surface-variant -mt-2">Required before you can go online and receive work.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-1">CNIC — front {% if form.instance.cnic_front %}<span class="text-success">✓ uploaded</span>{% endif %}</label>
+          <input type="file" name="cnic_front" accept="image/*" class="w-full text-body-sm file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-primary-fixed file:text-primary file:font-bold"/>
+        </div>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-1">CNIC — back {% if form.instance.cnic_back %}<span class="text-success">✓ uploaded</span>{% endif %}</label>
+          <input type="file" name="cnic_back" accept="image/*" class="w-full text-body-sm file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-primary-fixed file:text-primary file:font-bold"/>
+        </div>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-1">Degree {% if form.instance.degree %}<span class="text-success">✓ uploaded</span>{% endif %}</label>
+          <input type="file" name="degree" accept="image/*,application/pdf" class="w-full text-body-sm file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-primary-fixed file:text-primary file:font-bold"/>
+        </div>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-1">PNC card {% if form.instance.pnc_card %}<span class="text-success">✓ uploaded</span>{% endif %}</label>
+          <input type="file" name="pnc_card" accept="image/*,application/pdf" class="w-full text-body-sm file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-primary-fixed file:text-primary file:font-bold"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex gap-3 pt-2 border-t border-outline-variant">
+      <button type="submit" class="px-6 py-3 bg-primary text-white rounded-full font-bold hover:brightness-110 inline-flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span>Save Profile</button>
+      <a href="/care/dashboard/carer/" class="px-6 py-3 border border-outline-variant rounded-full font-bold text-on-surface-variant hover:bg-surface-container-low">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

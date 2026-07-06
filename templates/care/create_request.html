@@ -1,0 +1,123 @@
+{% extends 'hc_base.html' %}
+{% block title %}Request Care — HomeCuras{% endblock %}
+{% block page_title %}Request Care{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <div class="mb-6">
+    <a href="/care/dashboard/receiver/" class="text-body-sm text-on-surface-variant hover:text-primary flex items-center gap-1 w-fit"><span class="material-symbols-outlined text-base">arrow_back</span>Back to dashboard</a>
+    <h1 class="text-headline-lg text-on-surface mt-2">Post a Care Request</h1>
+    <p class="text-body-md text-on-surface-variant">Describe what you need — matching carers will appear instantly.</p>
+  </div>
+
+  <form id="request-form" method="post" novalidate class="bg-white rounded-2xl p-6 md:p-8 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant space-y-5">
+    {% csrf_token %}
+    <input type="hidden" name="latitude" id="id_latitude" value="{{ form.latitude.value|default:'' }}"/>
+    <input type="hidden" name="longitude" id="id_longitude" value="{{ form.longitude.value|default:'' }}"/>
+    <div id="location-status" class="flex items-center gap-3 rounded-xl bg-surface-container-low p-4 text-body-sm text-on-surface-variant">
+      <span id="location-icon" class="material-symbols-outlined text-primary">my_location</span>
+      <span id="location-text" class="flex-1">Detecting your location — HomeCuras requires this to match you with nearby carers.</span>
+      <button type="button" id="location-retry" class="hidden px-4 py-2 bg-primary text-white rounded-full text-label-md font-bold whitespace-nowrap">Enable Location</button>
+    </div>
+    <div>
+      <label class="block text-label-md text-on-surface-variant mb-2">Request title</label>
+      <input type="text" name="title" value="{{ form.title.value|default:'' }}" required placeholder="e.g. Post-surgery home care for 2 weeks"
+             class="w-full rounded-lg border border-outline-variant px-4 py-3 text-body-md focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.title.errors %}border-error{% endif %}"/>
+      {% for e in form.title.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+    </div>
+    <div>
+      <label class="block text-label-md text-on-surface-variant mb-2">Describe your needs</label>
+      <textarea name="description" rows="5" required placeholder="Your condition, the help you need, schedule, special requirements…"
+                class="w-full rounded-lg border border-outline-variant px-4 py-3 text-body-md focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.description.errors %}border-error{% endif %}">{{ form.description.value|default:'' }}</textarea>
+      {% for e in form.description.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+    </div>
+    <div>
+      <label class="block text-label-md text-on-surface-variant mb-2">Type of carer needed</label>
+      <select name="required_carer_type" required class="w-full rounded-lg border border-outline-variant px-4 py-3 text-body-md focus:border-primary bg-surface-container-lowest {% if form.required_carer_type.errors %}border-error{% endif %}">
+        <option value="">— Select carer type —</option>
+        {% for val, label in form.fields.required_carer_type.choices %}{% if val %}<option value="{{ val }}" {% if form.required_carer_type.value == val %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+      </select>
+      {% for e in form.required_carer_type.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-label-md text-on-surface-variant mb-2">Location</label>
+        <input type="text" name="location" value="{{ form.location.value|default:'' }}" required placeholder="City, neighborhood or address"
+               class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest {% if form.location.errors %}border-error{% endif %}"/>
+        {% for e in form.location.errors %}<p class="text-error text-body-sm mt-1">{{ e }}</p>{% endfor %}
+      </div>
+      <div>
+        <label class="block text-label-md text-on-surface-variant mb-2">Budget (optional)</label>
+        <input type="number" name="budget" value="{{ form.budget.value|default:'' }}" min="0" step="0.01" placeholder="Max budget in $"
+               class="w-full rounded-lg border border-outline-variant px-4 py-3 focus:border-primary focus:ring-2 focus:ring-primary/20 bg-surface-container-lowest"/>
+      </div>
+    </div>
+    <div class="flex gap-3 pt-2">
+      <button id="submit-btn" type="submit" disabled class="px-6 py-3 bg-primary text-white rounded-full font-bold hover:brightness-110 inline-flex items-center gap-2 opacity-50 cursor-not-allowed"><span class="material-symbols-outlined">search</span>Find Matching Carers</button>
+      <a href="/care/dashboard/receiver/" class="px-6 py-3 border border-outline-variant rounded-full font-bold text-on-surface-variant hover:bg-surface-container-low">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const latInput = document.getElementById('id_latitude');
+  const lngInput = document.getElementById('id_longitude');
+  const iconEl = document.getElementById('location-icon');
+  const textEl = document.getElementById('location-text');
+  const retryBtn = document.getElementById('location-retry');
+  const submitBtn = document.getElementById('submit-btn');
+
+  function setEnabled() {
+    iconEl.textContent = 'check_circle';
+    iconEl.className = 'material-symbols-outlined text-success';
+    textEl.textContent = 'Location detected — carers will see how far away they are.';
+    retryBtn.classList.add('hidden');
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+  }
+
+  function setBlocked(message) {
+    iconEl.textContent = 'location_off';
+    iconEl.className = 'material-symbols-outlined text-error';
+    textEl.textContent = message;
+    retryBtn.classList.remove('hidden');
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+  }
+
+  function requestLocation() {
+    if (!navigator.geolocation) {
+      setBlocked('Your browser doesn\'t support location — HomeCuras can\'t be used without it.');
+      return;
+    }
+    iconEl.textContent = 'my_location';
+    iconEl.className = 'material-symbols-outlined text-primary';
+    textEl.textContent = 'Detecting your location…';
+    retryBtn.classList.add('hidden');
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        latInput.value = pos.coords.latitude;
+        lngInput.value = pos.coords.longitude;
+        setEnabled();
+      },
+      () => {
+        setBlocked('Location permission is required to post a request. Please allow location access for this site in your browser settings, then retry.');
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+  }
+
+  retryBtn.addEventListener('click', requestLocation);
+
+  if (latInput.value && lngInput.value) {
+    setEnabled(); // already have it (e.g. form re-render after a validation error)
+  } else {
+    requestLocation();
+  }
+})();
+</script>
+{% endblock %}

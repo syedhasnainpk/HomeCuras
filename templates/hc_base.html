@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>{% block title %}HomeCuras{% endblock %}</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  body { font-family: 'Inter', sans-serif; background-color: #f9f9ff; }
+  .hide-scrollbar::-webkit-scrollbar { display: none; }
+  .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  input:focus, select:focus, textarea:focus { outline: none; --tw-ring-color: #2563eb; }
+</style>
+<script>
+  tailwind.config = {
+    darkMode: "class",
+    theme: { extend: {
+      colors: {
+        "surface-container": "#e7eeff", "secondary-container": "#e0e3e5",
+        "surface-container-lowest": "#ffffff", "primary-fixed": "#dbe1ff",
+        "on-primary-container": "#eeefff", "surface-container-low": "#f0f3ff",
+        "secondary": "#5c5f61", "on-primary": "#ffffff", "surface-bright": "#f9f9ff",
+        "on-secondary-container": "#626567", "surface-container-high": "#dee8ff",
+        "background": "#f9f9ff", "outline-variant": "#c3c6d7", "on-surface": "#111c2d",
+        "surface-variant": "#d8e3fb", "primary": "#004ac6", "on-surface-variant": "#434655",
+        "on-tertiary-container": "#e9f0ff", "outline": "#737686", "surface-dim": "#cfdaf2",
+        "tertiary-fixed": "#d3e4fe", "on-tertiary-fixed": "#0b1c30", "tertiary": "#46566c",
+        "error-container": "#ffdad6", "on-error-container": "#93000a", "error": "#ba1a1a",
+        "surface": "#f9f9ff", "surface-container-highest": "#d8e3fb", "primary-container": "#2563eb",
+        "success": "#10b981", "success-container": "#d1fae5", "on-success-container": "#065f46",
+      },
+      borderRadius: { DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px" },
+      spacing: { "stack-lg": "32px", "stack-md": "16px", "unit": "8px",
+        "margin-mobile": "16px", "stack-sm": "8px", "margin-desktop": "40px",
+        "container-max": "1200px", "gutter": "24px" },
+      fontFamily: { sans: ["Inter"] },
+      fontSize: {
+        "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "600"}],
+        "label-md": ["14px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500"}],
+        "body-sm": ["14px", {"lineHeight": "20px"}], "body-md": ["16px", {"lineHeight": "24px"}],
+        "body-lg": ["18px", {"lineHeight": "28px"}],
+        "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "500"}],
+        "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+      },
+    } },
+  }
+</script>
+{% block extra_head %}{% endblock %}
+</head>
+<body class="bg-background text-on-surface">
+{% with un=request.resolver_match.url_name role=user.role %}
+{% if user.is_authenticated %}
+<!-- Sidebar -->
+<aside class="h-full w-72 fixed left-0 top-0 hidden lg:flex flex-col bg-surface border-r border-outline-variant z-50 p-stack-md gap-stack-sm">
+  <a href="/" class="flex items-center gap-3 px-4 py-6">
+    <span class="material-symbols-outlined text-primary text-3xl">clinical_notes</span>
+    <h1 class="text-headline-sm font-semibold text-primary tracking-tight">HomeCuras</h1>
+  </a>
+  <nav class="flex flex-col gap-1 flex-grow">
+    {% if role == 'carer' %}
+      {% include 'partials/nav_link.html' with href='/care/dashboard/carer/' icon='dashboard' label='Dashboard' on=un|slice:':100' match='carer_dashboard' %}
+      {% include 'partials/nav_link.html' with href='/payments/history/' icon='payments' label='My Earnings' match='history' %}
+      {% include 'partials/nav_link.html' with href='/chat/' icon='chat' label='Messages' match='inbox' %}
+      {% include 'partials/nav_link.html' with href='/notifications/' icon='notifications' label='Notifications' match='list' %}
+      {% include 'partials/nav_link.html' with href='/care/profile/setup/' icon='account_circle' label='Profile' match='setup_profile' %}
+    {% else %}
+      {% include 'partials/nav_link.html' with href='/care/dashboard/receiver/' icon='dashboard' label='Dashboard' match='receiver_dashboard' %}
+      {% include 'partials/nav_link.html' with href='/care/request/create/' icon='add_circle' label='Request Care' match='create_request' %}
+      {% include 'partials/nav_link.html' with href='/chat/' icon='chat' label='Messages' match='inbox' %}
+      {% include 'partials/nav_link.html' with href='/payments/history/' icon='payments' label='Payments' match='history' %}
+      {% include 'partials/nav_link.html' with href='/notifications/' icon='notifications' label='Notifications' match='list' %}
+    {% endif %}
+  </nav>
+  <div class="mt-auto p-3 bg-surface-container-low rounded-2xl flex items-center gap-3">
+    <div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold shrink-0">{{ user.name|first|upper }}</div>
+    <div class="min-w-0 flex-1">
+      <p class="text-label-sm font-bold text-on-surface truncate">{{ user.name }}</p>
+      <p class="text-[10px] text-on-surface-variant uppercase tracking-wider">{{ user.get_role_display }}</p>
+    </div>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+      <button class="p-1 text-on-surface-variant hover:text-error" title="Log out"><span class="material-symbols-outlined">logout</span></button>
+    </form>
+  </div>
+</aside>
+{% endif %}
+
+<!-- Main -->
+<main class="{% if user.is_authenticated %}lg:ml-72{% endif %} min-h-screen pb-24 lg:pb-0">
+  <header class="w-full sticky top-0 z-40 bg-surface/80 backdrop-blur-md border-b border-outline-variant">
+    <div class="flex justify-between items-center h-16 px-margin-mobile md:px-margin-desktop w-full max-w-container-max mx-auto">
+      <div class="flex items-center gap-2">
+        <a href="/" class="flex items-center gap-2 lg:hidden">
+          <span class="material-symbols-outlined text-primary">clinical_notes</span>
+          <span class="text-headline-sm font-bold text-primary">HomeCuras</span>
+        </a>
+        <h2 class="hidden lg:block text-headline-sm text-on-surface">{% block page_title %}HomeCuras{% endblock %}</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        {% if user.is_authenticated %}
+        <a href="/notifications/" class="p-2 hover:bg-surface-container-low rounded-full relative text-on-surface-variant" title="Notifications">
+          <span class="material-symbols-outlined">notifications</span>
+          {% if nav_unread_count %}<span class="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-error text-white text-[10px] font-bold rounded-full flex items-center justify-center">{{ nav_unread_count }}</span>{% endif %}
+        </a>
+        <div class="w-9 h-9 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold">{{ user.name|first|upper }}</div>
+        {% else %}
+        <a href="{% url 'accounts:login' %}" class="px-4 py-2 text-on-surface-variant font-bold text-label-md hover:text-primary">Login</a>
+        <a href="{% url 'accounts:register' %}" class="px-5 py-2 bg-primary text-white rounded-full font-bold text-label-md">Get Started</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% if messages %}
+  <div class="px-margin-mobile md:px-margin-desktop w-full max-w-container-max mx-auto pt-4 space-y-2">
+    {% for message in messages %}
+    <div class="flex items-center gap-3 p-4 rounded-xl border {% if message.tags == 'success' %}bg-success-container border-success/20 text-on-success-container{% elif message.tags == 'error' %}bg-error-container border-error/20 text-on-error-container{% else %}bg-surface-container border-outline-variant text-on-surface{% endif %}">
+      <span class="material-symbols-outlined">{% if message.tags == 'success' %}check_circle{% elif message.tags == 'error' %}error{% else %}info{% endif %}</span>
+      <span class="text-body-sm">{{ message }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto py-stack-lg">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+{% if user.is_authenticated %}
+<!-- Mobile bottom nav -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-16 bg-surface border-t border-outline-variant lg:hidden px-margin-mobile">
+  <a href="/care/dashboard/{{ role }}/" class="text-primary flex flex-col items-center gap-1"><span class="material-symbols-outlined">home</span><span class="text-label-sm">Home</span></a>
+  <a href="/chat/" class="text-secondary flex flex-col items-center gap-1"><span class="material-symbols-outlined">chat</span><span class="text-label-sm">Chat</span></a>
+  <a href="/notifications/" class="text-secondary flex flex-col items-center gap-1"><span class="material-symbols-outlined">notifications</span><span class="text-label-sm">Alerts</span></a>
+</nav>
+{% endif %}
+{% endwith %}
+{% block extra_js %}{% endblock %}
+</body>
+</html>

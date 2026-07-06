@@ -1,0 +1,165 @@
+{% extends 'hc_base.html' %}
+{% block title %}Practitioner Onboarding — HomeCuras{% endblock %}
+{% block page_title %}Practitioner Onboarding{% endblock %}
+
+{% block content %}
+<div class="mb-stack-lg">
+  <h1 class="text-headline-lg text-on-surface">Practitioner Onboarding</h1>
+  <p class="text-body-md text-on-surface-variant mt-1">Complete your registration to start receiving care requests from the HomeCuras network.</p>
+</div>
+
+<!-- Stepper -->
+<div class="bg-surface-container-low rounded-2xl p-6 mb-stack-lg">
+  <div class="flex items-center">
+    <div class="flex flex-col items-center gap-2 text-center shrink-0">
+      <div class="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold">1</div>
+      <span class="text-label-md text-primary font-bold">Identity</span>
+    </div>
+    <div class="flex-1 h-[2px] bg-outline-variant mx-2 mb-6"></div>
+    <div class="flex flex-col items-center gap-2 text-center shrink-0">
+      <div class="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center font-bold">2</div>
+      <span class="text-label-md text-on-surface-variant">Professional</span>
+    </div>
+    <div class="flex-1 h-[2px] bg-outline-variant mx-2 mb-6"></div>
+    <div class="flex flex-col items-center gap-2 text-center shrink-0">
+      <div class="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center font-bold">3</div>
+      <span class="text-label-md text-on-surface-variant">Interview</span>
+    </div>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="grid grid-cols-12 gap-gutter">
+  {% csrf_token %}
+
+  <!-- Left column -->
+  <div class="col-span-12 lg:col-span-8 flex flex-col gap-stack-md">
+
+    <!-- Identity Verification -->
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-center gap-2 pb-4 border-b border-outline-variant mb-5">
+        <span class="material-symbols-outlined text-primary">fingerprint</span>
+        <h4 class="text-headline-sm text-on-surface">Identity Verification</h4>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">CNIC Number</label>
+          <input type="text" name="cnic_number" value="{{ profile.cnic_number }}" placeholder="00000-0000000-0" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest focus:border-primary"/>
+        </div>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Full Legal Name</label>
+          <input type="text" name="full_legal_name" value="{{ profile.user.name }}" placeholder="As per CNIC" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest focus:border-primary"/>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="cursor-pointer">
+          <div class="border-2 border-dashed border-outline-variant rounded-xl py-8 px-4 text-center hover:border-primary transition-colors">
+            <span class="material-symbols-outlined text-on-surface-variant text-3xl">upload_file</span>
+            <p class="font-bold text-on-surface mt-1">Front of CNIC {% if profile.cnic_front %}<span class="text-success">✓</span>{% endif %}</p>
+            <p class="text-[11px] text-on-surface-variant uppercase tracking-wider">PNG, JPG up to 5MB</p>
+            <p class="text-[11px] text-primary mt-1 file-name"></p>
+          </div>
+          <input type="file" name="cnic_front" accept="image/*" class="sr-only" onchange="this.closest('label').querySelector('.file-name').textContent=this.files[0]?.name||''"/>
+        </label>
+        <label class="cursor-pointer">
+          <div class="border-2 border-dashed border-outline-variant rounded-xl py-8 px-4 text-center hover:border-primary transition-colors">
+            <span class="material-symbols-outlined text-on-surface-variant text-3xl">upload_file</span>
+            <p class="font-bold text-on-surface mt-1">Back of CNIC {% if profile.cnic_back %}<span class="text-success">✓</span>{% endif %}</p>
+            <p class="text-[11px] text-on-surface-variant uppercase tracking-wider">PNG, JPG up to 5MB</p>
+            <p class="text-[11px] text-primary mt-1 file-name"></p>
+          </div>
+          <input type="file" name="cnic_back" accept="image/*" class="sr-only" onchange="this.closest('label').querySelector('.file-name').textContent=this.files[0]?.name||''"/>
+        </label>
+      </div>
+    </div>
+
+    <!-- Professional Credentials -->
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-center gap-2 pb-4 border-b border-outline-variant mb-5">
+        <span class="material-symbols-outlined text-primary">school</span>
+        <h4 class="text-headline-sm text-on-surface">Professional Credentials</h4>
+      </div>
+      <div class="flex flex-col gap-3">
+        {% for f in credentials %}
+        <label class="flex items-center gap-4 p-4 rounded-xl bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
+          <div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">{{ f.icon }}</span></div>
+          <div class="flex-1">
+            <p class="font-bold text-on-surface">{{ f.title }}</p>
+            <p class="text-body-sm text-on-surface-variant">{{ f.subtitle }}</p>
+          </div>
+          <span class="text-primary font-bold text-label-md file-name">{% if f.uploaded %}Uploaded ✓{% else %}Upload{% endif %}</span>
+          <input type="file" name="{{ f.name }}" accept="image/*,application/pdf" class="sr-only" onchange="this.closest('label').querySelector('.file-name').textContent=this.files[0]?.name||'Upload'"/>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Bank Details (for payouts) -->
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-center gap-2 pb-4 border-b border-outline-variant mb-5">
+        <span class="material-symbols-outlined text-primary">account_balance</span>
+        <h4 class="text-headline-sm text-on-surface">Bank Details</h4>
+        {% if profile.bank_details_complete %}<span class="ml-auto text-success text-body-sm font-bold flex items-center gap-1"><span class="material-symbols-outlined text-[18px]">check_circle</span>Saved</span>{% endif %}
+      </div>
+      <p class="text-body-sm text-on-surface-variant -mt-3 mb-4">Your earnings (85% of every completed booking) are paid out to this account.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Account Title</label>
+          <input type="text" name="bank_account_title" value="{{ profile.bank_account_title }}" placeholder="As per bank records" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest focus:border-primary"/>
+        </div>
+        <div>
+          <label class="block text-label-md text-on-surface-variant mb-2">Bank Name</label>
+          <input type="text" name="bank_name" value="{{ profile.bank_name }}" placeholder="e.g. HBL, Meezan Bank" class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest focus:border-primary"/>
+        </div>
+      </div>
+      <div>
+        <label class="block text-label-md text-on-surface-variant mb-2">IBAN</label>
+        <input type="text" name="iban" value="{{ profile.iban }}" placeholder="PK36SCBL0000001123456702" maxlength="34"
+               class="w-full rounded-lg border border-outline-variant px-4 py-3 bg-surface-container-lowest focus:border-primary font-mono tracking-wide uppercase"/>
+        <p class="text-[11px] text-on-surface-variant mt-1">Required to receive payouts. Double-check the digits — payments cannot be redirected once sent.</p>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <a href="/care/dashboard/carer/" class="px-6 py-3 border border-outline-variant rounded-xl font-bold text-on-surface-variant hover:bg-surface-container-low">Save Draft</a>
+      <button type="submit" class="px-8 py-3 bg-primary text-white rounded-xl font-bold hover:brightness-110">Continue to Next Step</button>
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div class="col-span-12 lg:col-span-4 flex flex-col gap-stack-md">
+    <!-- Clinical Interview (locked) -->
+    <div class="relative overflow-hidden rounded-2xl bg-primary text-white p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h4 class="text-headline-sm">Clinical Interview</h4>
+        <span class="text-[10px] px-2 py-1 rounded-full bg-white/20 font-bold tracking-wider">LOCKED</span>
+      </div>
+      <p class="text-body-sm text-white/90 mb-4">Your interview will be scheduled once your documents are verified by our clinical audit team.</p>
+      <div class="flex items-center gap-2 text-body-sm text-white/90"><span class="material-symbols-outlined text-[18px]">schedule</span>Estimated wait: 24–48 Hours</div>
+      <span class="material-symbols-outlined absolute -right-4 -bottom-4 text-white/10 text-[120px]">stethoscope</span>
+    </div>
+
+    <!-- Security & Verification -->
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="material-symbols-outlined text-primary">shield</span>
+        <p class="text-label-md font-bold text-on-surface tracking-wider">SECURITY &amp; VERIFICATION</p>
+      </div>
+      <ul class="flex flex-col gap-4">
+        <li class="flex gap-2 text-body-sm text-on-surface-variant"><span class="material-symbols-outlined text-[18px] text-primary shrink-0">check_circle</span>All documents must be clear and legible. Blurred images will be rejected automatically.</li>
+        <li class="flex gap-2 text-body-sm text-on-surface-variant"><span class="material-symbols-outlined text-[18px] text-primary shrink-0">check_circle</span>CNIC must be valid. Expired documents are not accepted for practitioner verification.</li>
+        <li class="flex gap-2 text-body-sm text-on-surface-variant"><span class="material-symbols-outlined text-[18px] text-primary shrink-0">check_circle</span>Our system uses biometric matching to compare your CNIC with your profile photo.</li>
+        <li class="flex gap-2 text-body-sm text-on-surface-variant"><span class="material-symbols-outlined text-[18px] text-primary shrink-0">check_circle</span>Your IBAN must belong to an account in your own legal name — third-party accounts are not accepted.</li>
+      </ul>
+    </div>
+
+    <!-- Support -->
+    <a href="/chat/" class="bg-primary-fixed/60 rounded-2xl p-4 flex items-center gap-3 hover:bg-primary-fixed transition-colors">
+      <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">support_agent</span></div>
+      <div>
+        <p class="text-body-sm font-bold text-on-surface">Need assistance?</p>
+        <p class="text-body-sm text-primary underline">Chat with Provider Support</p>
+      </div>
+    </a>
+  </div>
+</form>
+{% endblock %}

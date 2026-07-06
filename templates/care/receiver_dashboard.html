@@ -1,0 +1,124 @@
+{% extends 'hc_base.html' %}
+{% block title %}Dashboard — HomeCuras{% endblock %}
+{% block page_title %}Patient Dashboard{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<section class="mb-stack-lg">
+  <div class="relative overflow-hidden rounded-[2rem] bg-primary h-56 flex items-center px-8 md:px-12 text-on-primary">
+    <div class="relative z-10 max-w-xl">
+      <h3 class="text-headline-lg mb-3">Request New Care</h3>
+      <p class="text-body-lg mb-5 opacity-90">Find the right specialist for your needs. Post a request and receive bids within minutes.</p>
+      <a href="/care/request/create/" class="px-8 py-3 bg-white text-primary rounded-full font-bold shadow-lg hover:bg-surface-container transition-all inline-flex items-center gap-2 w-fit">
+        <span class="material-symbols-outlined">add_circle</span> Create Care Request
+      </a>
+    </div>
+    <div class="absolute right-10 top-1/2 -translate-y-1/2 hidden md:block opacity-20">
+      <span class="material-symbols-outlined text-[160px]" style="font-variation-settings: 'FILL' 1;">medical_services</span>
+    </div>
+  </div>
+</section>
+
+<div class="grid grid-cols-12 gap-gutter">
+  <!-- Active requests -->
+  <div class="col-span-12 lg:col-span-8 flex flex-col gap-stack-md">
+    <h4 class="text-headline-sm text-on-surface">Active Care Requests</h4>
+
+    {% for req in my_requests %}
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant hover:shadow-md transition-shadow{% if req.status == 'completed' or req.status == 'cancelled' %} opacity-80{% endif %}">
+      <div class="flex items-start justify-between mb-4">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed"><span class="material-symbols-outlined">medical_services</span></div>
+          <div>
+            <h5 class="text-body-lg font-bold text-on-surface">{{ req.title }}</h5>
+            <p class="text-body-sm text-on-surface-variant">Posted {{ req.created_at|timesince }} ago • {{ req.location }}</p>
+          </div>
+        </div>
+        <div class="px-3 py-1 bg-surface-container-high text-primary rounded-full text-label-sm">{{ req.bookings.count }} Bid{{ req.bookings.count|pluralize }}</div>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-5">
+        <span class="px-3 py-1 bg-surface-container text-on-surface-variant rounded-lg text-label-sm">{{ req.get_required_carer_type_display }}</span>
+        <span class="px-3 py-1 bg-surface-container text-on-surface-variant rounded-lg text-label-sm">{{ req.get_status_display }}</span>
+        {% if req.budget %}<span class="px-3 py-1 bg-surface-container text-on-surface-variant rounded-lg text-label-sm">${{ req.budget }} budget</span>{% endif %}
+      </div>
+      <div class="border-t border-outline-variant pt-4">
+        <p class="text-label-sm text-on-surface-variant mb-3 uppercase tracking-widest">Recent Bids</p>
+        <div class="flex flex-col gap-3">
+          {% for b in req.bookings.all %}
+          <div class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold text-xs overflow-hidden">{% if b.carer.profile_picture %}<img class="w-full h-full object-cover" src="{{ b.carer.profile_picture.url }}"/>{% else %}{{ b.carer.user.name|first|upper }}{% endif %}</div>
+              <div>
+                <p class="text-body-sm font-bold">{{ b.carer.user.name }}</p>
+                <p class="text-[12px] text-on-surface-variant">{{ b.carer.get_category_display }} • quoted <strong class="text-primary">${{ b.bid_amount|default:'—' }}</strong></p>
+              </div>
+            </div>
+            <a href="{% url 'care:request_detail' req.id %}" class="px-4 py-2 {% if b.status == 'accepted' %}bg-primary text-white{% else %}border border-primary text-primary{% endif %} rounded-lg text-label-sm font-bold">{% if b.status == 'pending' %}Review{% else %}{{ b.get_status_display }}{% endif %}</a>
+          </div>
+          {% empty %}
+          <p class="text-body-sm text-on-surface-variant py-1">No quotes yet — verified online carers will send quotes shortly.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="bg-white rounded-2xl p-10 text-center shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <span class="material-symbols-outlined text-[56px] text-outline-variant">inbox</span>
+      <p class="text-body-lg font-bold text-on-surface mt-3">No care requests yet</p>
+      <p class="text-body-sm text-on-surface-variant mb-4">Post your first request to start receiving bids.</p>
+      <a href="/care/request/create/" class="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-full font-bold"><span class="material-symbols-outlined">add_circle</span>Create Care Request</a>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Side panel -->
+  <div class="col-span-12 lg:col-span-4 flex flex-col gap-stack-md">
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant">
+      <h4 class="text-body-lg font-bold text-on-surface mb-4">Overview</h4>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-1">
+          <span class="material-symbols-outlined text-primary">description</span>
+          <span class="text-headline-md font-bold">{{ my_requests|length }}</span>
+          <span class="text-label-sm text-on-surface-variant">Requests</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-1">
+          <span class="material-symbols-outlined text-tertiary">event_available</span>
+          <span class="text-headline-md font-bold">{{ my_bookings|length }}</span>
+          <span class="text-label-sm text-on-surface-variant">Bookings</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant flex-grow">
+      <h4 class="text-body-lg font-bold text-on-surface mb-4">Your Bookings</h4>
+      <div class="flex flex-col gap-3">
+        {% for b in my_bookings %}
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold text-xs shrink-0">{{ b.carer.user.name|first|upper }}</div>
+          <div class="flex-1 min-w-0">
+            <p class="text-body-sm font-bold truncate">{{ b.carer.user.name }}</p>
+            <p class="text-[12px] text-on-surface-variant truncate">{{ b.care_request.title }}</p>
+          </div>
+          <div class="text-right">
+            <span class="text-[11px] px-2 py-1 rounded-full {% if b.status == 'accepted' %}bg-success-container text-on-success-container{% elif b.status == 'completed' %}bg-surface-container text-on-surface-variant{% elif b.status == 'pending' %}bg-tertiary-fixed text-on-tertiary-fixed{% else %}bg-error-container text-on-error-container{% endif %}">{{ b.get_status_display }}</span>
+            {% if b.status == 'accepted' %}
+            <div class="flex gap-1 justify-end mt-1">
+              <a href="{% url 'chat:start' b.id %}" class="p-1 text-primary" title="Message"><span class="material-symbols-outlined text-base">chat</span></a>
+              {% if b.is_paid %}
+              <a href="{% url 'care:track_booking' b.id %}" class="p-1 text-primary" title="Track live"><span class="material-symbols-outlined text-base">near_me</span></a>
+              <form method="post" action="{% url 'care:update_booking' b.id %}">{% csrf_token %}<input type="hidden" name="status" value="completed"><button class="p-1 text-success" title="Mark completed"><span class="material-symbols-outlined text-base">check_circle</span></button></form>
+              {% else %}
+              <a href="{% url 'payments:checkout' b.id %}" class="p-1 text-primary" title="Transfer payment"><span class="material-symbols-outlined text-base">credit_card</span></a>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-body-sm text-on-surface-variant">No bookings yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
