@@ -12,6 +12,11 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-homecuras-secret-key-
 DEBUG = config('DEBUG', default=True, cast=bool)
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*', cast=Csv())
 
+# Required for POST/CSRF to work behind Railway's (or any) HTTPS reverse
+# proxy — e.g. CSRF_TRUSTED_ORIGINS=https://your-app.up.railway.app
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 INSTALLED_APPS = [
     'daphne',  # ASGI server — must be before staticfiles
     'django.contrib.admin',
@@ -40,6 +45,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # serves static files even with DEBUG=False
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -72,8 +78,16 @@ ASGI_APPLICATION = 'homecuras.asgi.application'
 
 # ---------------------------------------------------------------------------
 # Database — PostgreSQL when configured, SQLite fallback for quick start
+#   Priority: DATABASE_URL (Railway/Heroku-style, auto-injected by their
+#   Postgres addons) > individual DB_* vars > SQLite.
 # ---------------------------------------------------------------------------
-if config('USE_POSTGRES', default=False, cast=bool):
+_database_url = config('DATABASE_URL', default='')
+if _database_url:
+    import dj_database_url
+    DATABASES = {
+        'default': dj_database_url.config(default=_database_url, conn_max_age=600)
+    }
+elif config('USE_POSTGRES', default=False, cast=bool):
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -109,6 +123,12 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+# WhiteNoise serves these efficiently (compressed + cache-busted) regardless
+# of DEBUG, so static files work in production without a separate CDN/nginx.
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

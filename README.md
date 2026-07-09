@@ -151,6 +151,45 @@ Brings up `web` (Daphne), `celery`, `db` (Postgres), `redis`.
 
 ---
 
+## 🚂 Deploying to Railway (recommended for production)
+
+WebSockets (chat, live tracking, real-time quotes) need a real long-lived
+process — this app **cannot** run on serverless platforms like Vercel, which
+kill connections between requests and use a read-only filesystem (breaks
+SQLite writes entirely). Railway runs Daphne as a persistent process, so
+everything works as built.
+
+1. **Push this repo to GitHub** (if not already), then in Railway:
+   [New Project → Deploy from GitHub repo]. Railway auto-detects the
+   `Dockerfile` — no extra build config needed.
+2. **Add a Postgres plugin** (Railway → New → Database → PostgreSQL). It
+   auto-injects `DATABASE_URL`, which this project reads automatically —
+   no manual `DB_*` vars needed.
+3. **Add a Redis plugin** the same way — it auto-injects `REDIS_URL`.
+4. **Set environment variables** on the web service:
+   ```env
+   SECRET_KEY=<generate a real random value>
+   DEBUG=False
+   ALLOWED_HOSTS=<your-app>.up.railway.app
+   CSRF_TRUSTED_ORIGINS=https://<your-app>.up.railway.app
+   USE_REDIS=True
+   PAYMENT_PROVIDER=mock   # or stripe / safepay with real keys
+   ```
+5. Deploy. On every start the container automatically runs
+   `python manage.py migrate` before launching Daphne — no manual migration
+   step needed. Static files are collected at build time and served via
+   WhiteNoise (works correctly with `DEBUG=False`).
+6. (Optional) run the Celery worker as a **second Railway service** from the
+   same repo, overriding the start command to:
+   `celery -A homecuras worker -l info`
+
+> This exact flow — fresh Postgres, `DATABASE_URL`, migrate-on-start,
+> WhiteNoise static files — was verified locally in Docker end-to-end,
+> including successfully registering a new user (the failure mode this
+> section exists to fix).
+
+---
+
 ## 🔌 Key API endpoints
 
 | Method | Endpoint | Purpose |

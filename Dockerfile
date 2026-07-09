@@ -15,9 +15,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN python manage.py collectstatic --noinput || true
+# Collected at build time (needs SECRET_KEY only, not a live DB).
+RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-# Run with Daphne (ASGI) so WebSockets work in the container.
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "homecuras.asgi:application"]
+# Migrations need a live DB connection, so they run at container START, not
+# build time. Bind to $PORT if the platform injects one (Railway, Render,
+# etc.), falling back to 8000 for local `docker run`.
+CMD sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p ${PORT:-8000} homecuras.asgi:application"
