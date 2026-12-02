@@ -1,8 +1,17 @@
+from django.conf import settings
+from django.core import signing
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from .serializers import RegisterSerializer, LoginSerializer, UserSerializer
+from .views import MOBILE_LOGIN_SALT, safe_next
+from urllib.parse import quote
+from rest_framework.throttling import AnonRateThrottle
+
+
+class LoginRateThrottle(AnonRateThrottle):
+    scope = 'login'
 
 
 class RegisterAPIView(APIView):
@@ -21,6 +30,7 @@ class RegisterAPIView(APIView):
 
 class LoginAPIView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [LoginRateThrottle]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -34,3 +44,18 @@ class MeAPIView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class MobileLoginLinkAPIView(APIView):
+    """POST {next: '/payments/booking/5/checkout/'} -> a one-time, 60-second
+    link the mobile app can open in a WebView to get a real Django session —
+    used only to show the existing web checkout page for a payment, so we
+    don't have to reimplement Stripe/Safepay UI natively."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        next_path = safe_next(request.data.get('next'))
+
+        token = signing.dumps(request.user.id, salt=MOBILE_LOGIN_SALT)
+        login_url = f'{settings.SITE_URL}/accounts/mobile-login/{token}/?next={quote(next_path, safe="")}'
+        return Response({'login_url': login_url})

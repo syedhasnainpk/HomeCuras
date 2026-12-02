@@ -33,9 +33,14 @@ class CreatePaymentIntentAPIView(APIView):
 
     def post(self, request):
         booking_id = request.data.get('booking_id')
-        booking = generics.get_object_or_404(Booking, pk=booking_id)
+        try:
+            booking = generics.get_object_or_404(Booking, pk=int(booking_id))
+        except (TypeError, ValueError):
+            return Response({'error': 'booking_id is required.'}, status=400)
         if booking.care_request.receiver != request.user:
             return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
+        if booking.status != 'accepted':
+            return Response({'error': 'Payment is only available for an accepted quote.'}, status=400)
         payment = services.create_payment_for_booking(booking, request.user)
         return Response({
             'payment_id': payment.id,
@@ -63,19 +68,20 @@ class SafepayWebhookView(APIView):
         from . import safepay_client
 
         signature = request.META.get('HTTP_X_SFPY_SIGNATURE', '')
-        if settings.SAFEPAY_WEBHOOK_SECRET:
-            if not safepay_client.verify_webhook_signature(
-                request.body, signature, settings.SAFEPAY_WEBHOOK_SECRET
-            ):
-                return HttpResponse(status=400)
+        # Fail closed: an unconfigured secret means anyone could forge "paid".
+        if not settings.SAFEPAY_WEBHOOK_SECRET or not safepay_client.verify_webhook_signature(
+            request.body, signature, settings.SAFEPAY_WEBHOOK_SECRET
+        ):
+            return HttpResponse(status=400)
 
         try:
             event = json.loads(request.body)
-        except ValueError:
+            event_type = event.get('type', '')
+            data = event.get('data') or {}
+            if not isinstance(data, dict):
+                raise ValueError
+        except (ValueError, AttributeError):
             return HttpResponse(status=400)
-
-        event_type = event.get('type', '')
-        data = event.get('data', {})
         tracker = data.get('tracker')
         payment = Payment.objects.filter(provider_reference=tracker).first() if tracker else None
 
@@ -103,16 +109,14 @@ class StripeWebhookView(APIView):
         sig_header = request.META.get('HTTP_STRIPE_SIGNATURE', '')
         endpoint_secret = settings.STRIPE_WEBHOOK_SECRET
 
+        if not endpoint_secret:
+            return HttpResponse(status=400)  # fail closed
         try:
-            if endpoint_secret:
-                event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)
-            else:
-                event = json.loads(payload)
-        except (ValueError, stripe.error.SignatureVerificationError):
+            event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)
+            event_type = event['type']
+            obj = event['data']['object']
+        except (ValueError, KeyError, TypeError, stripe.error.SignatureVerificationError):
             return HttpResponse(status=400)
-
-        event_type = event['type']
-        obj = event['data']['object']
         intent_id = obj.get('id')
         payment = Payment.objects.filter(stripe_payment_intent_id=intent_id).first()
 

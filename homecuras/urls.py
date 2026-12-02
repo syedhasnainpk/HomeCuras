@@ -4,6 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.views.generic import RedirectView
+from homecuras.media_views import protected_media
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -22,8 +23,9 @@ urlpatterns = [
     path('api/chat/', include('chat.api_urls')),
     path('api/notifications/', include('notifications.api_urls')),
 
+    path('media/<path:path>', protected_media, name='protected-media'),
     path('', RedirectView.as_view(url='/care/dashboard/', permanent=False)),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+]
 
 # Serve static files (admin CSS/JS/icons, etc.) in dev — needed because
 # daphne (unlike `manage.py runserver`) doesn't auto-serve them.

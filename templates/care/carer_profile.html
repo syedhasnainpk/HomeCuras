@@ -22,7 +22,6 @@
     <div class="bg-white rounded-2xl p-6 shadow-[0px_4px_12px_rgba(0,0,0,0.05)] border border-outline-variant space-y-3 text-body-sm">
       <div class="flex justify-between"><span class="text-on-surface-variant">Experience</span><span class="font-bold">{{ profile.years_of_experience }} yrs</span></div>
       {% if profile.location %}<div class="flex justify-between"><span class="text-on-surface-variant">Location</span><span class="font-bold">{{ profile.location }}</span></div>{% endif %}
-      <div class="flex justify-between"><span class="text-on-surface-variant">Email</span><span class="font-bold truncate ml-2">{{ profile.user.email }}</span></div>
     </div>
     {% if user.is_authenticated and user.role == 'receiver' %}
     <a href="/care/request/create/" class="w-full py-3 bg-primary text-white rounded-full font-bold text-center inline-flex items-center justify-center gap-2"><span class="material-symbols-outlined">add_circle</span>Post a Request</a>

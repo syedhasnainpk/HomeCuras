@@ -130,6 +130,21 @@ def mark_authorized(payment):
     return payment
 
 
+def provider_confirms_authorized(payment):
+    """Ask the real provider whether this payment is actually authorized."""
+    try:
+        if PROVIDER == 'stripe':
+            import stripe
+            intent = stripe.PaymentIntent.retrieve(payment.stripe_payment_intent_id)
+            return intent.status in ('requires_capture', 'succeeded')
+        if PROVIDER == 'safepay':
+            data = safepay_client.fetch_tracker(payment.provider_reference)
+            return (data.get('data') or {}).get('tracker', {}).get('state', '') == 'TRACKER_ENDED'
+    except Exception:
+        return False
+    return False
+
+
 def capture_payment(payment):
     """Release the funds — only after the booking is completed.
 

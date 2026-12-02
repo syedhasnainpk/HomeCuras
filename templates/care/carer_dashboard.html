@@ -227,6 +227,8 @@
     statusEl.className = 'flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-surface-container text-on-surface-variant font-bold';
   };
 
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
   function csrfToken() {
     const m = document.cookie.match(/csrftoken=([^;]+)/);
     return m ? m[1] : '';
@@ -240,19 +242,19 @@
       <div class="flex items-start justify-between mb-3">
         <div>
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-primary text-white font-bold uppercase tracking-wider">New · just now</span>
-          <h5 class="text-body-lg font-bold text-on-surface mt-1">${d.title}</h5>
-          <p class="text-body-sm text-on-surface-variant">${d.location}${d.distance_km != null ? ` • <span class="text-primary font-bold">${d.distance_km} km away</span>` : ''}</p>
+          <h5 class="text-body-lg font-bold text-on-surface mt-1">${esc(d.title)}</h5>
+          <p class="text-body-sm text-on-surface-variant">${esc(d.location)}${d.distance_km != null ? ` • <span class="text-primary font-bold">${esc(d.distance_km)} km away</span>` : ''}</p>
         </div>
-        ${d.budget ? `<span class="px-3 py-1 bg-success-container text-on-success-container rounded-full text-label-sm">$${d.budget}</span>` : ''}
+        ${d.budget ? `<span class="px-3 py-1 bg-success-container text-on-success-container rounded-full text-label-sm">$${esc(d.budget)}</span>` : ''}
       </div>
-      <p class="text-body-sm text-on-surface-variant mb-4">${d.description}</p>
+      <p class="text-body-sm text-on-surface-variant mb-4">${esc(d.description)}</p>
       <form class="flex flex-wrap items-center gap-2 bid-form">
         <div class="flex items-center rounded-full border border-outline-variant bg-surface-container-lowest px-3 focus-within:border-primary">
           <span class="text-on-surface-variant">$</span>
           <input type="number" name="bid_amount" min="1" step="0.01" required placeholder="Your price" class="w-28 py-2 px-1 bg-transparent focus:outline-none text-body-sm"/>
         </div>
         <button type="submit" class="px-5 py-2 bg-primary text-white rounded-full text-label-md font-bold inline-flex items-center gap-1"><span class="material-symbols-outlined text-base">send</span>Send quote</button>
-        <a href="${d.detail_url}" class="px-4 py-2 text-primary font-bold text-label-md">Details</a>
+        <a href="${esc(d.detail_url)}" class="px-4 py-2 text-primary font-bold text-label-md">Details</a>
       </form>`;
     card.querySelector('.bid-form').addEventListener('submit', function (ev) {
       ev.preventDefault();

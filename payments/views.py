@@ -22,6 +22,10 @@ class CheckoutView(LoginRequiredMixin, View):
             messages.error(request, 'Access denied.')
             return redirect('care:receiver_dashboard')
 
+        if booking.status != 'accepted':
+            messages.error(request, 'Payment is only available for an accepted quote.')
+            return redirect('care:request_detail', pk=booking.care_request_id)
+
         payment = services.create_payment_for_booking(booking, request.user)
         return render(request, self.template_name, {
             'booking': booking,
@@ -40,6 +44,13 @@ class ConfirmPaymentView(LoginRequiredMixin, View):
     """
     def post(self, request, payment_id):
         payment = get_object_or_404(Payment, pk=payment_id, payer=request.user)
+        if payment.booking.status != 'accepted':
+            messages.error(request, 'This booking is not awaiting payment.')
+            return redirect('care:dashboard')
+        if not services.MOCK and not services.provider_confirms_authorized(payment):
+            # Never let the client self-declare payment on a real provider.
+            messages.error(request, "We haven't received confirmation of your payment yet. Please try again in a moment.")
+            return redirect('payments:checkout', booking_id=payment.booking_id)
         services.mark_authorized(payment)
         messages.success(request, 'Payment transferred — you can now track your carer live until the visit is complete.')
         return redirect('care:track_booking', pk=payment.booking.id)
@@ -50,7 +61,7 @@ class SafepayReturnView(LoginRequiredMixin, View):
     the patient pays (?tracker=... is appended by Safepay)."""
     def get(self, request, payment_id):
         payment = get_object_or_404(Payment, pk=payment_id, payer=request.user)
-        tracker = request.GET.get('tracker', payment.provider_reference)
+        tracker = payment.provider_reference  # never trust a ?tracker= from the URL
 
         from . import safepay_client
         try:

@@ -21,3 +21,14 @@ class PaymentSerializer(serializers.ModelSerializer):
             'transactions', 'created_at',
         ]
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        # Gateway secrets belong to the payer only - never the carer.
+        if not request or request.user.id != instance.payer_id:
+            data.pop('stripe_client_secret', None)
+            data.pop('stripe_payment_intent_id', None)
+            for t in data.get('transactions', []):
+                t.pop('stripe_reference', None)
+        return data

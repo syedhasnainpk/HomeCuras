@@ -27,9 +27,15 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
     async def receive(self, text_data):
-        data = json.loads(text_data)
-        content = (data.get('message') or '').strip()
-        if not content:
+        try:
+            data = json.loads(text_data)
+            content = data.get('message') if isinstance(data, dict) else None
+        except (ValueError, TypeError):
+            return
+        if not isinstance(content, str):
+            return
+        content = content.strip()
+        if not content or len(content) > 2000:
             return
 
         message = await self.save_message(content)

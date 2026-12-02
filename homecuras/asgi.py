@@ -10,14 +10,20 @@ django_asgi_app = get_asgi_application()
 from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.auth import AuthMiddlewareStack
 from channels.security.websocket import AllowedHostsOriginValidator
+from homecuras.jwt_ws_auth import JWTAuthMiddleware
 import chat.routing
 import care.routing
 
 application = ProtocolTypeRouter({
     'http': django_asgi_app,
+    # Session auth runs first (web browser clients); JWTAuthMiddleware then
+    # fills in scope['user'] from a ?token= query param for anyone it left
+    # anonymous (the Flutter mobile app, which has no session cookie).
     'websocket': AllowedHostsOriginValidator(
         AuthMiddlewareStack(
-            URLRouter(chat.routing.websocket_urlpatterns + care.routing.websocket_urlpatterns)
+            JWTAuthMiddleware(
+                URLRouter(chat.routing.websocket_urlpatterns + care.routing.websocket_urlpatterns)
+            )
         )
     ),
 })

@@ -4,6 +4,8 @@ from django.utils import timezone
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 
+from .rules import safe_coords
+
 
 class CareFeedConsumer(AsyncWebsocketConsumer):
     """Live feed of newly posted care requests for a given carer category.
@@ -19,7 +21,7 @@ class CareFeedConsumer(AsyncWebsocketConsumer):
             return
 
         own_category = await self.get_own_category()
-        if own_category != self.category:
+        if own_category != self.category or not await self.is_verified():
             await self.close()
             return
 
@@ -49,6 +51,13 @@ class CareFeedConsumer(AsyncWebsocketConsumer):
             return self.user.carer_profile.category
         except Exception:
             return None
+
+    @database_sync_to_async
+    def is_verified(self):
+        try:
+            return bool(self.user.carer_profile.is_verified)
+        except Exception:
+            return False
 
     @database_sync_to_async
     def is_busy(self):
@@ -134,9 +143,12 @@ class LocationConsumer(AsyncWebsocketConsumer):
     async def receive(self, text_data):
         try:
             data = json.loads(text_data)
-            lat, lng = float(data['lat']), float(data['lng'])
-        except (KeyError, ValueError, TypeError, json.JSONDecodeError):
+            coords = safe_coords(data['lat'], data['lng'])
+        except (KeyError, ValueError, TypeError, AttributeError):
             return
+        if coords is None:
+            return
+        lat, lng = coords
 
         await self.save_location(lat, lng)
         await self.channel_layer.group_send(
@@ -161,11 +173,21 @@ class LocationConsumer(AsyncWebsocketConsumer):
             ).get(pk=self.booking_id)
         except Booking.DoesNotExist:
             return None
-        if booking.care_request.receiver_id == self.user.id:
-            return 'patient'
-        if booking.carer.user_id == self.user.id:
-            return 'carer'
-        return None
+
+        is_participant = (
+            booking.care_request.receiver_id == self.user.id
+            or booking.carer.user_id == self.user.id
+        )
+        if not is_participant:
+            return None
+
+        # Same gate the web TrackingView enforces before it even renders the
+        # map — matters here too since the mobile app connects directly,
+        # with no server-rendered gatekeeper page in front of it.
+        if booking.status not in ('accepted', 'completed') or not booking.is_paid:
+            return None
+
+        return 'patient' if booking.care_request.receiver_id == self.user.id else 'carer'
 
     @database_sync_to_async
     def save_location(self, lat, lng):

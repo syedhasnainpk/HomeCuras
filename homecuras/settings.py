@@ -8,14 +8,38 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ---------------------------------------------------------------------------
 # Core
 # ---------------------------------------------------------------------------
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-homecuras-secret-key-change-in-production-xyz123')
-DEBUG = config('DEBUG', default=True, cast=bool)
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*', cast=Csv())
+# Secure by default: DEBUG is OFF unless explicitly enabled (put DEBUG=True in a
+# local .env). Outside DEBUG a real SECRET_KEY is mandatory.
+DEBUG = config('DEBUG', default=False, cast=bool)
+SECRET_KEY = config('SECRET_KEY', default='')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'dev-only-' + 'not-a-secret-' * 4  # local development only
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('SECRET_KEY must be set (see .env.example).')
+ALLOWED_HOSTS = config(
+    'ALLOWED_HOSTS',
+    default='localhost,127.0.0.1,[::1],testserver' if DEBUG else 'localhost,127.0.0.1,testserver',
+    cast=Csv(),
+)
 
 # Required for POST/CSRF to work behind Railway's (or any) HTTPS reverse
 # proxy — e.g. CSRF_TRUSTED_ORIGINS=https://your-app.up.railway.app
 CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Transport / browser hardening (relaxed only while DEBUG so http://localhost works).
+SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=not DEBUG, cast=bool)
+CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=not DEBUG, cast=bool)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=0 if DEBUG else 31536000, cast=int)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=False, cast=bool)  # enable behind a TLS proxy
 
 INSTALLED_APPS = [
     'daphne',  # ASGI server — must be before staticfiles
@@ -158,11 +182,12 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': config('THROTTLE_ANON', default='30/min'),
         'user': config('THROTTLE_USER', default='120/min'),
+        'login': config('THROTTLE_LOGIN', default='10/min'),
     },
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=24),
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
@@ -171,7 +196,9 @@ LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/care/dashboard/'
 LOGOUT_REDIRECT_URL = '/accounts/login/'
 
-CORS_ALLOW_ALL_ORIGINS = config('CORS_ALLOW_ALL', default=True, cast=bool)
+# Native mobile apps don't need CORS; only the Flutter *web* build does, in dev.
+CORS_ALLOW_ALL_ORIGINS = config('CORS_ALLOW_ALL', default=DEBUG, cast=bool)
+CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='', cast=Csv())
 
 # ---------------------------------------------------------------------------
 # Redis / Channels / Celery

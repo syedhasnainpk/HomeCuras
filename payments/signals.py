@@ -38,7 +38,7 @@ def handle_booking_payment(sender, instance, created, **kwargs):
     # Capture funds once the work is completed.
     elif instance.status == 'completed':
         payment = getattr(instance, 'payment', None)
-        if payment and payment.status in ('requires_capture', 'requires_payment'):
+        if payment and payment.status == 'requires_capture':
             services.capture_payment(payment)
             notify(
                 instance.carer.user, 'payment',

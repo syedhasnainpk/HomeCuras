@@ -6,6 +6,8 @@ from django.db.models import Q
 from .models import CarerProfile, CareRequest, Booking, Review, iban_validator
 from .forms import CarerProfileForm, CareRequestForm, ReviewForm, AvailabilityForm
 from django.core.exceptions import ValidationError
+from django.utils.http import url_has_allowed_host_and_scheme
+from . import rules
 
 
 class RoleRequiredMixin:
@@ -53,7 +55,7 @@ class CarerDashboardView(LoginRequiredMixin, RoleRequiredMixin, View):
         open_requests = CareRequest.objects.filter(
             required_carer_type=profile.category,
             status='open'
-        ).select_related('receiver') if (profile and not is_busy) else []
+        ).select_related('receiver') if (profile and profile.is_verified and not is_busy) else []
 
         avail_form = AvailabilityForm(instance=profile) if profile else None
 
@@ -135,6 +137,14 @@ class CarerOnboardingView(LoginRequiredMixin, RoleRequiredMixin, View):
         for field in ('cnic_front', 'cnic_back', 'degree', 'pnc_card', 'work_experience'):
             f = request.FILES.get(field)
             if f:
+                try:
+                    rules.validate_document(f)
+                except ValidationError as e:
+                    messages.error(request, f'{field.replace("_", " ").title()}: {e.messages[0]}')
+                    return render(request, self.template_name, {
+                        'profile': profile,
+                        'credentials': self._credentials(profile),
+                    })
                 setattr(profile, field, f)
 
         if iban:
@@ -208,8 +218,8 @@ class UpdateAvailabilityView(LoginRequiredMixin, RoleRequiredMixin, View):
         # (Going offline never needs it.)
         if new_status == 'online':
             try:
-                lat_f, lng_f = float(lat), float(lng)
-            except (TypeError, ValueError):
+                lat_f, lng_f = rules.parse_coords(lat, lng)
+            except rules.RuleError:
                 messages.error(
                     request,
                     'HomeCuras requires location access to go online — please allow '
@@ -261,10 +271,9 @@ class CreateCareRequestView(LoginRequiredMixin, RoleRequiredMixin, View):
         lat = request.POST.get('latitude')
         lng = request.POST.get('longitude')
         try:
-            float(lat)
-            float(lng)
+            rules.parse_coords(lat, lng)
             has_location = True
-        except (TypeError, ValueError):
+        except rules.RuleError:
             has_location = False
 
         if not has_location:
@@ -309,10 +318,13 @@ class CareRequestDetailView(LoginRequiredMixin, View):
     def get(self, request, pk):
         care_request = get_object_or_404(CareRequest, pk=pk)
 
-        # Only the request's own receiver, or any carer (who may want to
-        # quote on it), can view this page — nobody else, including admin
-        # or any other role, gets access to a patient's private request.
-        if request.user.role != 'carer' and care_request.receiver != request.user:
+        # Only the request's own receiver, or a verified carer it is open to
+        # (or who already quoted), can see a patient's private request.
+        is_owner = care_request.receiver_id == request.user.id
+        if not is_owner and not (
+            request.user.role == 'carer'
+            and rules.carer_can_view_request(getattr(request.user, 'carer_profile', None), care_request)
+        ):
             messages.error(request, 'Access denied.')
             return redirect('care:dashboard')
 
@@ -347,39 +359,17 @@ class SubmitBidView(LoginRequiredMixin, RoleRequiredMixin, View):
 
     def post(self, request, request_pk):
         care_request = get_object_or_404(CareRequest, pk=request_pk)
+        profile = getattr(request.user, 'carer_profile', None)
         try:
-            profile = request.user.carer_profile
-        except CarerProfile.DoesNotExist:
-            messages.error(request, 'Complete your provider profile first.')
+            booking, created = rules.place_bid(profile, care_request, request.POST.get('bid_amount', ''))
+        except rules.RuleError as e:
+            messages.error(request, e.message)
             return redirect('care:carer_dashboard')
 
-        if not profile.is_verified:
-            messages.error(request, 'Your account must be verified before you can send quotes.')
-            return redirect('care:carer_dashboard')
-
-        if profile.has_active_booking:
-            messages.error(request, 'You have an active booking — complete it before quoting on new requests.')
-            return redirect('care:carer_dashboard')
-
-        try:
-            amount = float(request.POST.get('bid_amount', ''))
-            if amount <= 0:
-                raise ValueError
-        except (TypeError, ValueError):
-            messages.error(request, 'Enter a valid quote amount.')
-            return redirect('care:request_detail', pk=request_pk)
-
-        booking, created = Booking.objects.get_or_create(
-            care_request=care_request, carer=profile,
-            defaults={'bid_amount': amount, 'status': 'pending'},
-        )
-        if not created:
-            booking.bid_amount = amount
-            booking.status = 'pending'
-            booking.save(update_fields=['bid_amount', 'status'])
-            messages.success(request, 'Your quote was updated.')
+        if created:
+            messages.success(request, f'Quote of ${booking.bid_amount:.2f} sent to {care_request.receiver.name}.')
         else:
-            messages.success(request, f'Quote of ${amount:.2f} sent to {care_request.receiver.name}.')
+            messages.success(request, 'Your quote was updated.')
         return redirect('care:request_detail', pk=request_pk)
 
 
@@ -388,44 +378,21 @@ class UpdateBookingStatusView(LoginRequiredMixin, View):
         booking = get_object_or_404(Booking, pk=pk)
         new_status = request.POST.get('status')
 
-        if request.user.role == 'carer':
-            try:
-                if booking.carer != request.user.carer_profile:
-                    messages.error(request, 'Access denied.')
-                    return redirect('care:carer_dashboard')
-            except CarerProfile.DoesNotExist:
-                messages.error(request, 'Profile not found.')
-                return redirect('care:carer_dashboard')
+        try:
+            rules.transition_booking(request.user, booking, new_status)
+            messages.success(request, {
+                'accepted': 'Quote accepted - authorize payment to confirm your carer.',
+                'rejected': 'Quote declined.',
+                'completed': 'Booking marked as completed.',
+                'cancelled': 'Booking cancelled.',
+            }.get(new_status, 'Updated.'))
+        except rules.RuleError as e:
+            messages.error(request, e.message)
 
-            # A carer may withdraw a quote that hasn't been accepted yet.
-            if new_status == 'cancelled' and booking.status == 'pending':
-                booking.status = 'cancelled'
-                booking.save()
-                messages.success(request, 'Quote withdrawn.')
-
-        elif request.user.role == 'receiver':
-            if booking.care_request.receiver != request.user:
-                messages.error(request, 'Access denied.')
-                return redirect('care:receiver_dashboard')
-
-            # Receiver accepts / rejects a carer's quote, or completes the job.
-            if new_status in ('accepted', 'rejected') and booking.status == 'pending':
-                booking.status = new_status
-                booking.save()
-                if new_status == 'accepted':
-                    booking.care_request.status = 'in_progress'
-                    booking.care_request.save()
-                    messages.success(request, f'Quote accepted — authorize payment to confirm with {booking.carer.user.name}.')
-                else:
-                    messages.success(request, 'Quote declined.')
-            elif new_status == 'completed' and booking.status == 'accepted':
-                booking.status = 'completed'
-                booking.save()
-                booking.care_request.status = 'completed'
-                booking.care_request.save()
-                messages.success(request, 'Booking marked as completed.')
-
-        return redirect(request.META.get('HTTP_REFERER', 'care:dashboard'))
+        ref = request.META.get('HTTP_REFERER', '')
+        if ref and url_has_allowed_host_and_scheme(ref, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(ref)
+        return redirect('care:dashboard')
 
 
 class TrackingView(LoginRequiredMixin, View):
@@ -550,8 +517,10 @@ class SubmitReviewView(LoginRequiredMixin, RoleRequiredMixin, View):
     def post(self, request, carer_pk):
         profile = get_object_or_404(CarerProfile, pk=carer_pk)
 
-        if Review.objects.filter(carer=profile, reviewer=request.user).exists():
-            messages.warning(request, 'You have already reviewed this carer.')
+        try:
+            rules.check_can_review(request.user, profile)
+        except rules.RuleError as e:
+            messages.error(request, e.message)
             return redirect('care:carer_profile', pk=carer_pk)
 
         form = ReviewForm(request.POST)

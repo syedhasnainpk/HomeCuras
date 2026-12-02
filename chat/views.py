@@ -23,6 +23,9 @@ class StartChatView(LoginRequiredMixin, View):
         if not is_party:
             messages.error(request, 'Access denied.')
             return redirect('care:dashboard')
+        if booking.status in ('rejected', 'cancelled'):
+            messages.error(request, 'This booking is closed, so chat is unavailable.')
+            return redirect('care:dashboard')
         room = get_or_create_room(booking)
         return redirect('chat:room', room_id=room.id)
 

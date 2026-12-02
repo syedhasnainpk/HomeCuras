@@ -156,6 +156,8 @@
     statusEl.className = 'flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-surface-container text-on-surface-variant font-bold';
   };
 
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
   function csrfToken() {
     const m = document.cookie.match(/csrftoken=([^;]+)/);
     return m ? m[1] : '';
@@ -176,7 +178,7 @@
     card.dataset.bookingId = d.booking_id;
     const initials = (d.carer_name || '?').charAt(0).toUpperCase();
     const avatar = d.profile_picture
-      ? `<img class="w-full h-full object-cover" src="${d.profile_picture}"/>`
+      ? `<img class="w-full h-full object-cover" src="${esc(d.profile_picture)}"/>`
       : initials;
     card.innerHTML = `
       <div class="flex items-start gap-4">
@@ -184,18 +186,18 @@
         <div class="flex-1">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <a href="${d.profile_url}" class="font-bold text-on-surface hover:text-primary">${d.carer_name}</a>
-              <p class="text-body-sm text-primary">${d.category_display}</p>
+              <a href="${esc(d.profile_url)}" class="font-bold text-on-surface hover:text-primary">${esc(d.carer_name)}</a>
+              <p class="text-body-sm text-primary">${esc(d.category_display)}</p>
               <div class="flex items-center gap-3 mt-1 text-body-sm text-on-surface-variant">
-                <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings:'FILL' 1;">star</span>${d.rating} (${d.review_count})</span>
-                <span>${d.years_of_experience} yrs</span>
-                ${d.distance_km != null ? `<span class="flex items-center gap-1 text-primary font-bold"><span class="material-symbols-outlined text-[16px]">near_me</span>${d.distance_km} km away</span>` : ''}
+                <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings:'FILL' 1;">star</span>${esc(d.rating)} (${esc(d.review_count)})</span>
+                <span>${esc(d.years_of_experience)} yrs</span>
+                ${d.distance_km != null ? `<span class="flex items-center gap-1 text-primary font-bold"><span class="material-symbols-outlined text-[16px]">near_me</span>${esc(d.distance_km)} km away</span>` : ''}
               </div>
             </div>
             <div class="text-right">
               <p class="text-[11px] text-on-surface-variant">Quoted</p>
-              <p class="text-headline-md font-bold text-primary leading-none">$${d.bid_amount ?? '—'}</p>
-              <span class="quote-status-badge text-[11px] px-2 py-1 rounded-full inline-block mt-1 bg-tertiary-fixed text-on-tertiary-fixed">${d.status_display}</span>
+              <p class="text-headline-md font-bold text-primary leading-none">$${esc(d.bid_amount ?? '—')}</p>
+              <span class="quote-status-badge text-[11px] px-2 py-1 rounded-full inline-block mt-1 bg-tertiary-fixed text-on-tertiary-fixed">${esc(d.status_display)}</span>
             </div>
           </div>
           <div class="action-row flex flex-wrap gap-2 mt-4">${actionButtons(d)}</div>
@@ -228,7 +230,7 @@
   socket.onmessage = (e) => {
     const d = JSON.parse(e.data);
     emptyEl.style.display = 'none';
-    const existing = listEl.querySelector(`[data-booking-id="${d.booking_id}"]`);
+    const existing = listEl.querySelector(`[data-booking-id="${esc(d.booking_id)}"]`);
     if (existing) {
       existing.replaceWith(renderCard(d));
     } else {
