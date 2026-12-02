@@ -117,3 +117,5 @@ pnpm-lock.yaml
 
 # Build output
 dist/
+# Local uploads (CNIC, degrees, etc.) - never commit
+media/
