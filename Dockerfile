@@ -18,9 +18,9 @@ COPY . .
 # Collected at build time (needs SECRET_KEY only, not a live DB).
 RUN python manage.py collectstatic --noinput
 
-EXPOSE 8000
+EXPOSE 10000
 
 # Migrations need a live DB connection, so they run at container START, not
-# build time. Bind to $PORT if the platform injects one (Railway, Render,
-# etc.), falling back to 8000 for local `docker run`.
-CMD sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p ${PORT:-8000} homecuras.asgi:application"
+# build time. Bind to $PORT if the platform injects one (Railway auto-sets
+# it; Render doesn't — it expects port 10000 by default, hence the fallback).
+CMD sh -c "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p ${PORT:-10000} homecuras.asgi:application"
